@@ -1,0 +1,157 @@
+{% load static %}
+<style>
+ .guia-rapida-btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;border:1px solid #c7d2e0!important;background:#fff!important;color:#334155!important;font-family:inherit;font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+ .guia-rapida-btn:hover{background:#fff4eb!important;border-color:#f3cdb5!important;color:#b45309!important}
+ .guia-rapida-btn .guia-rapida-icon{width:17px;height:17px;flex:0 0 17px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:11px;font-weight:800;line-height:1}
+ .guia-rapida-fondo{position:fixed;inset:0;z-index:4000;background:rgba(8,20,36,.55);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:18px}
+ .guia-rapida-fondo.activo{display:flex}
+ .guia-rapida-tarjeta{width:min(470px,96vw);border-radius:18px;background:#fff;color:#17212f;box-shadow:0 28px 70px rgba(8,20,36,.35);overflow:hidden}
+ .guia-rapida-cabecera{display:flex;align-items:center;gap:10px;padding:18px 20px 14px}
+ .guia-rapida-badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:#fff1e8;color:#b45309;border:1px solid #f6c9a8;padding:5px 10px;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+ .guia-rapida-paso{font-size:12px;color:#64748b;font-weight:600}
+ .guia-rapida-cerrar{margin-left:auto;width:30px;height:30px;border-radius:50%;border:1px solid #f3c6c6;background:#fff5f5;color:#b91c1c;font-size:17px;line-height:1;cursor:pointer}
+ .guia-rapida-barras{display:flex;gap:5px;padding:0 20px 14px}
+ .guia-rapida-barras i{flex:1;height:5px;border-radius:999px;background:#e2e8f0}
+ .guia-rapida-barras i.hecha{background:#f26522}
+ .guia-rapida-cuerpo{padding:4px 22px 18px;min-height:150px}
+ .guia-rapida-cuerpo h3{font-size:19px;line-height:1.25;margin:0 0 10px;color:#15243c;font-family:'Outfit',sans-serif}
+ .guia-rapida-cuerpo p{font-size:13px;line-height:1.65;margin:0;color:#475569}
+ .guia-rapida-pie{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px 20px;border-top:1px solid #eef1f5;background:#fcfdfe}
+ .guia-rapida-omitir{background:none;border:0;color:#64748b;font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:8px 10px}
+ .guia-rapida-siguiente{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;background:#4f46e5;color:#fff;font:inherit;font-size:12px;font-weight:800;padding:10px 18px;cursor:pointer}
+ .guia-rapida-siguiente:hover{background:#4338ca}
+ @media(max-width:600px){.guia-rapida-btn span.guia-rapida-texto{display:none}.guia-rapida-btn{width:34px;justify-content:center;padding:0}}
+</style>
+<button type="button" class="guia-rapida-btn" id="abrirGuiaRapida" aria-label="Abrir guía rápida"><span class="guia-rapida-icon">?</span><span class="guia-rapida-texto">Guía rápida</span></button>
+<div class="guia-rapida-fondo" id="fondoGuiaRapida">
+ <div class="guia-rapida-tarjeta" role="dialog" aria-modal="true" aria-labelledby="guiaTitulo">
+  <div class="guia-rapida-cabecera">
+   <span class="guia-rapida-badge">? Guía rápida</span>
+   <span class="guia-rapida-paso" id="guiaPaso">Paso 1 de 1</span>
+   <button type="button" class="guia-rapida-cerrar" id="cerrarGuiaRapida" aria-label="Cerrar guía rápida">×</button>
+  </div>
+  <div class="guia-rapida-barras" id="guiaBarras"></div>
+  <div class="guia-rapida-cuerpo"><h3 id="guiaTitulo"></h3><p id="guiaTexto"></p></div>
+  <div class="guia-rapida-pie">
+   <button type="button" class="guia-rapida-omitir" id="omitirGuiaRapida">Omitir</button>
+   <button type="button" class="guia-rapida-siguiente" id="siguienteGuiaRapida">Siguiente ›</button>
+  </div>
+ </div>
+</div>
+<script>
+(function(){
+ var PASOS = {
+  dashboard: [
+   {t:'Menú lateral de módulos', d:'Desde aquí entras a Asistencia, Huellero, Personal, Bancos y Conductores. En pantalla grande puedes contraerlo para ganar espacio.'},
+   {t:'Tarjetas del resumen', d:'“Con marcación hoy”, “Horas extras” y “Jornadas por revisar” te dicen qué atender primero. Las cifras son de esta computadora.'},
+   {t:'Últimas importaciones', d:'La tarjeta rota entre los últimos cinco itinerarios. Pasa el mouse para pausar o haz clic en los puntos para elegir uno.'},
+   {t:'Pendientes y horas extras', d:'En “Pendientes prioritarios” pulsas Revisar para corregir una jornada. “Horas extras” abre el detalle contable.'},
+   {t:'Botón de la cuenta', d:'Arriba a la derecha puedes cambiar usuario/contraseña y cerrar sesión. El botón “Guía rápida” abre esta ayuda.'}
+  ],
+  huellero: [
+   {t:'Marcaciones locales', d:'Esta tabla muestra las marcaciones guardadas en esta computadora. Abrir la pantalla no descarga marcas nuevas.'},
+   {t:'Actualizar registros', d:'Refresca la tabla con los datos ya guardados. “Hoy” y “Mes” filtran por fecha.'},
+   {t:'Configurar conexión', d:'Abre el popup para poner IP, puerto, clave y activar la descarga automática del ZKTeco.'},
+   {t:'Consultar conexión', d:'Fuerza una descarga inmediata y avisa si salió bien o si hay que revisar la red.'},
+   {t:'Registro manual', d:'Si alguien no marcó, registra su DNI aquí. La marca queda pendiente de revisión en Asistencia.'}
+  ],
+  asistencia: [
+   {t:'Filtrar el periodo', d:'Elige Desde, Hasta, Sede, Trabajador, Área y Revisión, y pulsa Consultar.'},
+   {t:'Resumen y Excel', d:'“Resumen contable” abre el detalle de conceptos. “Descargar Excel” guarda un reporte de la consulta.'},
+   {t:'Revisar una jornada', d:'Pulsa “Revisar marcaciones” para ver el detalle, corregir conceptos o registrar situaciones del día.'},
+   {t:'Aprobar en bloque', d:'“Aprobar N jornadas” confirma todas las que están listas. Los cambios quedan en el historial.'},
+   {t:'Cerrar el periodo', d:'Marca la casilla de confirmación y pulsa “Cerrar periodo completo”. Eso bloquea cambios posteriores.'}
+  ],
+  personal: [
+   {t:'Buscar personal', d:'Busca por nombre, DNI, código o área. “Limpiar” quita el filtro.'},
+   {t:'Ficha del trabajador', d:'Guarda datos, días de trabajo, vacaciones, horario, modalidad, extras, nocturnas y descansos.'},
+   {t:'Código biométrico', d:'El código del huellero no se edita: viene de la identidad importada del Excel.'},
+   {t:'Programar horarios', d:'Asigna turno, rango de fechas y días de aplicación. Consulta los horarios disponibles antes de guardar.'},
+   {t:'Jornadas y días especiales', d:'Desde el mismo módulo abren las reglas generales y las fechas concretas.'}
+  ],
+  'excel-zk': [
+   {t:'Subir asistencia', d:'Selecciona el Excel del huellero (.xls o .xlsx). El sistema valida tamaño y firma antes de leerlo.'},
+   {t:'Códigos y fichas', d:'Busca un código, ver sus marcaciones y vincúlalo con un trabajador.'},
+   {t:'Identificar o registrar', d:'Si no hay ficha, puedes registrar al trabajador; después confirma el vínculo.'},
+   {t:'Historial', d:'Consulta los archivos subidos y su estado. No se muestran archivos de demostración.'}
+  ],
+  bcp: [
+   {t:'Subir estado BCP', d:'Selecciona el PDF del banco. El sistema lee sus movimientos y muestra incidencias si hay líneas sin interpretar.'},
+   {t:'Corregir movimientos', d:'Mientras el estado esté pendiente puedes corregir una línea y volver a comprobar el PDF.'},
+   {t:'Validar y pasar a control', d:'Se habilita solo si no hay diferencia de saldo ni incidencias. Después no se puede editar.'},
+   {t:'Diagnóstico e historial', d:'Descarga el diagnóstico para revisar incidencias y consulta quién validó cada estado.'}
+  ],
+  'bancos-control': [
+   {t:'Consultar movimientos', d:'Filtra por cuenta, día, descripción o tipo (abono/cargo) y pulsa Consultar.'},
+   {t:'Resumen por día', d:'Muestra abonos y cargos agrupados por fecha.'},
+   {t:'Detalle y PDF', d:'Cada movimiento enlaza con la página del PDF original donde aparece.'}
+  ],
+  conductores: [
+   {t:'Subir itinerarios', d:'Sube el reporte de salidas. Si ya existe, se reutiliza sin duplicar viajes.'},
+   {t:'Registrar conductores', d:'Crea las fichas desde los nombres del Excel en un solo paso.'},
+   {t:'Corregir nombres', d:'Si un nombre está distinto, usa “Guardar este nombre” o vincula una ficha existente.'},
+   {t:'Validar y pasar a control', d:'Se habilita cuando no quedan nombres pendientes ni errores.'}
+  ],
+  'conductores-control': [
+   {t:'Calendario del periodo', d:'Consulta el rango y pulsa una celda para ver los viajes de ese día.'},
+   {t:'Leer las celdas', d:'HORA = 1 trayecto, X = 2, XX = 3. Dos trayectos equivalen a una vuelta; las vueltas no acreditan horas ni descanso por sí solas.'},
+   {t:'Situaciones', d:'Registra descanso, vacaciones, permiso o licencia desde la celda del día.'},
+   {t:'Salidas por confirmar', d:'Las salidas con cero ventas se confirman como realizadas o se marcan como canceladas.'},
+   {t:'Descargar Excel', d:'Guarda el calendario y el resumen del periodo.'}
+  ],
+  roles: [
+   {t:'Roles del sistema', d:'Aquí se consultan los perfiles y permisos disponibles para los usuarios.'},
+   {t:'Cambios con cuidado', d:'Modificar un rol cambia lo que la persona puede ver y hacer. Usa este apartado solo si administras accesos.'}
+  ],
+  flota: [
+   {t:'Flota y buses', d:'Consulta los buses disponibles y su información operativa.'},
+   {t:'Reportes de itinerarios', d:'Los reportes del menú de conductores alimentan esta vista.'}
+  ],
+  credenciales: [
+   {t:'Contraseña actual', d:'Debes escribir la clave con la que entraste para poder cambiar algo.'},
+   {t:'Nuevo usuario', d:'Es el nombre con el que entrarás desde ahora.'},
+   {t:'Nueva contraseña', d:'Mínimo 12 caracteres, mayúscula, minúscula, número y símbolo. Si la dejas vacía, solo cambia el usuario.'},
+   {t:'Guardar', d:'Pulsa Guardar cambios. Tu rol y permisos no se modifican.'}
+  ],
+  general: [
+   {t:'Bienvenido a SISMOC', d:'Esta guía explica para qué sirve cada apartado y cada botón.'},
+   {t:'Menú lateral', d:'Desde aquí entras a los módulos de gestión. Puedes contraerlo para ganar espacio.'},
+   {t:'Guía rápida', d:'Puedes volver a abrir esta ayuda cuando quieras desde el botón de la cabecera.'}
+  ]
+ };
+ var i=0, pasos=PASOS.general;
+ var fondo=document.getElementById('fondoGuiaRapida');
+ if(!fondo)return;
+ function seccion(){
+  var v=document.querySelector('.view-section.active');
+  if(v && v.id && v.id.indexOf('view-')===0)return v.id.slice(5);
+  var r=new URLSearchParams(location.search).get('vista');if(r)return r;
+  var p=location.pathname;
+  if(p.indexOf('/bancos/')===0)return p.indexOf('control')>=0?'bancos-control':'bcp';
+  if(p.indexOf('/conductores/')===0)return p.indexOf('control')>=0?'conductores-control':'conductores';
+  if(p.indexOf('/mi-cuenta/')===0)return 'credenciales';
+  return 'dashboard';
+ }
+ function pintar(){
+  var paso=pasos[i];
+  document.getElementById('guiaPaso').textContent='Paso '+(i+1)+' de '+pasos.length;
+  document.getElementById('guiaTitulo').textContent=paso.t;
+  document.getElementById('guiaTexto').textContent=paso.d;
+  var barras=document.getElementById('guiaBarras');barras.innerHTML='';
+  pasos.forEach(function(_,n){var b=document.createElement('i');if(n<=i)b.className='hecha';barras.appendChild(b);});
+  document.getElementById('siguienteGuiaRapida').textContent=i===pasos.length-1?'Finalizar ✓':'Siguiente ›';
+ }
+ function abrir(){
+  var clave=seccion();pasos=PASOS[clave]||PASOS.general;i=0;pintar();fondo.classList.add('activo');
+ }
+ function cerrar(){fondo.classList.remove('activo');}
+ document.getElementById('abrirGuiaRapida').addEventListener('click',abrir);
+ document.getElementById('cerrarGuiaRapida').addEventListener('click',cerrar);
+ document.getElementById('omitirGuiaRapida').addEventListener('click',cerrar);
+ document.getElementById('siguienteGuiaRapida').addEventListener('click',function(){
+  if(i===pasos.length-1){cerrar();return;}i++;pintar();
+ });
+ fondo.addEventListener('click',function(e){if(e.target===fondo)cerrar();});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&fondo.classList.contains('activo'))cerrar();});
+})();
+</script>
