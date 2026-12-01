@@ -1,0 +1,1057 @@
+{% load static %}
+<style>
+/* ============================================================
+   SISMOC-CUMBE · Onboarding interactivo (tour guiado)
+   Parcial autocontenido: estilos + interfaz + motor.
+   Usa las variables --ds-* del sistema para no alterar la identidad.
+   ============================================================ */
+.tour-entry{display:flex;align-items:center;flex:0 0 auto}
+.tour-entry-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border:1px solid var(--ds-line,#dce6e5);border-radius:10px;background:var(--ds-surface,#fff);color:var(--ds-muted,#52676c);font:inherit;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:background .16s,border-color .16s,color .16s,box-shadow .16s}
+.tour-entry-btn:hover{background:var(--ds-surface-soft,#edf3f2);border-color:var(--ds-teal,#087f78);color:var(--ds-ink,#20343b);box-shadow:0 2px 8px rgba(23,60,53,.08)}
+.tour-entry-icon{width:18px;height:18px;flex:0 0 18px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:11px;font-weight:800;line-height:1;letter-spacing:0}
+
+.tour-fab{position:fixed;right:18px;bottom:18px;z-index:5200;width:46px;height:46px;border:0;border-radius:50%;background:var(--ds-brand,#b94b16);color:#fff;font:800 19px/1 inherit;cursor:pointer;display:grid;place-items:center;box-shadow:0 10px 24px rgba(15,27,48,.24);transition:transform .18s ease,box-shadow .18s ease,background .18s}
+.tour-fab:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(15,27,48,.3);background:#a6400a}
+.tour-fab:focus-visible{outline:3px solid #f3b785;outline-offset:3px}
+html[data-theme=dark] .tour-fab{background:#c35a1e}
+.tour-fab-texto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Cuadros (bienvenida y centro de ayuda) */
+.tour-modal{position:fixed;inset:0;z-index:6800;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,20,36,.52);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.tour-modal[hidden]{display:none}
+.tour-modal-card{width:min(660px,96vw);max-height:88vh;display:flex;flex-direction:column;background:var(--ds-surface,#fff);color:var(--ds-ink,#20343b);border:1px solid var(--ds-line,#dce6e5);border-radius:20px;box-shadow:0 30px 80px rgba(8,20,36,.34);overflow:hidden;animation:tourIn .2s ease-out both}
+.tour-modal-card.tour-welcome{width:min(460px,96vw)}
+@keyframes tourIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.tour-center-head{display:flex;align-items:flex-start;gap:14px;padding:22px 24px 16px;border-bottom:1px solid var(--ds-line,#dce6e5);background:linear-gradient(120deg,rgba(185,75,22,.08),transparent 70%)}
+.tour-mark{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:grid;place-items:center;background:rgba(185,75,22,.12);color:var(--ds-brand,#b94b16);font-size:20px;font-weight:800}
+.tour-center-head>div{flex:1;min-width:0}
+.tour-eyebrow{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--ds-brand,#b94b16);margin-bottom:4px}
+.tour-center-head h2{margin:0 0 3px;font-size:20px;line-height:1.25;letter-spacing:-.03em;color:var(--ds-ink,#20343b)}
+.tour-center-head p{margin:0;font-size:12px;line-height:1.5;color:var(--ds-muted,#52676c)}
+.tour-x{flex:0 0 32px;width:32px;height:32px;border-radius:9px;border:1px solid var(--ds-line,#dce6e5);background:var(--ds-surface,#fff);color:var(--ds-muted,#52676c);font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.tour-x:hover{background:var(--ds-surface-soft,#edf3f2);color:var(--ds-ink,#20343b)}
+.tour-center-body{padding:18px 24px 22px;overflow:auto;overscroll-behavior:contain}
+.tour-center-intro{margin:0 0 16px;font-size:12px;line-height:1.6;color:var(--ds-muted,#52676c)}
+.tour-general-card{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1px solid var(--ds-line,#dce6e5);border-left:3px solid var(--ds-teal,#087f78);border-radius:14px;background:var(--ds-surface-soft,#edf3f2);margin-bottom:20px}
+.tour-general-card>div{flex:1;min-width:0}
+.tour-general-card h3{margin:0 0 4px;font-size:15px;color:var(--ds-ink,#20343b)}
+.tour-general-card p{margin:0;font-size:12px;line-height:1.55;color:var(--ds-muted,#52676c)}
+.tour-mod-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:12px}
+.tour-group-title{grid-column:1/-1;margin:6px 0 0;font-size:10px;letter-spacing:.13em;text-transform:uppercase;font-weight:800;color:var(--ds-muted,#52676c)}
+.tour-mod{display:flex;flex-direction:column;gap:8px;padding:13px 14px;border:1px solid var(--ds-line,#dce6e5);border-radius:13px;background:var(--ds-surface,#fff);transition:border-color .16s,box-shadow .16s}
+.tour-mod:hover{border-color:var(--ds-teal,#087f78);box-shadow:0 4px 14px rgba(23,60,53,.08)}
+.tour-mod-top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.tour-mod h3{margin:0;font-size:13px;line-height:1.3;color:var(--ds-ink,#20343b)}
+.tour-mod p{margin:0;font-size:11px;line-height:1.5;color:var(--ds-muted,#52676c);flex:1}
+.tour-mod-btn{align-self:flex-start;border:1px solid var(--ds-line,#dce6e5);background:var(--ds-surface,#fff);color:var(--ds-brand,#b94b16);font:inherit;font-size:11px;font-weight:800;padding:7px 12px;border-radius:8px;cursor:pointer;transition:background .15s,border-color .15s}
+.tour-mod-btn:hover{background:rgba(185,75,22,.08);border-color:var(--ds-brand,#b94b16)}
+.tour-estado{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:4px 7px;border-radius:6px;border:1px solid transparent;white-space:nowrap}
+.tour-estado.pendiente{color:var(--ds-muted,#52676c);background:var(--ds-surface-soft,#edf3f2);border-color:var(--ds-line,#dce6e5)}
+.tour-estado.completado{color:#16634d;background:#eaf7f0;border-color:#bfe6d3}
+.tour-estado.omitido{color:#94520e;background:#fff3df;border-color:#f3d6a6}
+html[data-theme=dark] .tour-estado.completado{color:#7fe0b8;background:#16362c;border-color:#245c49}
+html[data-theme=dark] .tour-estado.omitido{color:#f0ba72;background:#3a2a15;border-color:#5d441f}
+.tour-reset-line{margin:20px 0 0;text-align:center}
+.tour-reset{border:0;background:none;color:var(--ds-muted,#52676c);font:inherit;font-size:11px;text-decoration:underline;cursor:pointer;padding:6px}
+.tour-reset:hover{color:var(--ds-brand,#b94b16)}
+
+.tour-welcome-body{padding:4px 24px 22px}
+.tour-welcome-body p{margin:0;font-size:13px;line-height:1.65;color:var(--ds-muted,#52676c)}
+.tour-welcome-list{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.tour-welcome-list li{display:flex;gap:9px;align-items:flex-start;font-size:12px;line-height:1.5;color:var(--ds-ink,#20343b)}
+.tour-welcome-list li:before{content:"✓";flex:0 0 18px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:rgba(8,127,120,.12);color:var(--ds-teal,#087f78);font-size:10px;font-weight:800}
+.tour-welcome-foot{display:flex;flex-wrap:wrap;gap:9px;padding:16px 24px 20px;border-top:1px solid var(--ds-line,#dce6e5);background:var(--ds-surface-soft,#edf3f2)}
+.tour-btn-pri,.tour-btn-sec,.tour-skip{font:inherit;cursor:pointer;border-radius:9px;white-space:nowrap}
+.tour-btn-pri{border:1px solid var(--ds-brand,#b94b16);background:var(--ds-brand,#b94b16);color:#fff;font-size:12px;font-weight:800;padding:10px 16px;box-shadow:0 3px 10px rgba(185,75,22,.16);transition:background .15s}
+.tour-btn-pri:hover{background:#9d3e10;border-color:#9d3e10}
+.tour-btn-sec{border:1px solid var(--ds-line,#dce6e5);background:var(--ds-surface,#fff);color:var(--ds-muted,#52676c);font-size:12px;font-weight:700;padding:9px 14px}
+.tour-btn-sec:hover{background:var(--ds-surface-soft,#edf3f2);color:var(--ds-ink,#20343b)}
+.tour-btn-sec:disabled{opacity:.45;cursor:not-allowed}
+.tour-skip{border:0;background:none;color:var(--ds-muted,#52676c);font-size:11px;font-weight:700;padding:8px 6px}
+.tour-skip:hover{color:var(--ds-brand,#b94b16);text-decoration:underline}
+.tour-welcome-foot .tour-btn-pri{flex:1 1 auto}
+
+/* Capa del tour */
+.tour-layer{position:fixed;inset:0;z-index:7000;pointer-events:none}
+.tour-layer[hidden]{display:none}
+.tour-veil{position:absolute;inset:0;pointer-events:auto;background:transparent;transition:background .2s ease}
+.tour-layer.sin-objetivo .tour-veil{background:rgba(6,17,33,.66)}
+html[data-theme=dark] .tour-layer.sin-objetivo .tour-veil{background:rgba(0,0,0,.72)}
+.tour-spot{position:absolute;pointer-events:none;border-radius:12px;box-shadow:0 0 0 9999px rgba(6,17,33,.66),0 0 0 2px rgba(246,160,109,.92),0 0 34px 6px rgba(246,160,109,.28);transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease,border-radius .2s}
+html[data-theme=dark] .tour-spot{box-shadow:0 0 0 9999px rgba(0,0,0,.72),0 0 0 2px rgba(246,160,109,.95),0 0 34px 6px rgba(246,160,109,.26)}
+.tour-spot[hidden]{display:none}
+.tour-tip{position:absolute;left:0;top:0;width:min(372px,calc(100vw - 24px));pointer-events:auto;background:var(--ds-surface,#fff);color:var(--ds-ink,#20343b);border:1px solid var(--ds-line,#dce6e5);border-radius:16px;padding:16px 18px 14px;box-shadow:0 22px 55px rgba(8,20,36,.3);transition:left .18s ease,top .18s ease}
+.tour-tip:focus{outline:none}
+.tour-tip-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tour-tip-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;background:rgba(185,75,22,.1);color:var(--ds-brand,#b94b16);border:1px solid rgba(185,75,22,.22);padding:4px 9px;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tour-tip-paso{font-size:11px;font-weight:700;color:var(--ds-muted,#52676c);font-variant-numeric:tabular-nums}
+.tour-tip-head .tour-x{margin-left:auto;width:28px;height:28px;flex:0 0 28px;font-size:16px;border-radius:8px}
+.tour-barra{height:4px;border-radius:999px;background:var(--ds-surface-soft,#edf3f2);overflow:hidden;margin-bottom:12px}
+.tour-barra i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--ds-teal,#087f78),#f0a06c);transition:width .25s ease}
+.tour-tip h3{margin:0 0 6px;font-size:16px;line-height:1.3;letter-spacing:-.02em;color:var(--ds-ink,#20343b)}
+.tour-tip p{margin:0;font-size:12.5px;line-height:1.62;color:var(--ds-muted,#52676c)}
+.tour-tip-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ds-line,#dce6e5)}
+.tour-nav{display:flex;gap:7px}
+.tour-nav .tour-btn-pri{padding:8px 14px;font-size:11.5px}
+.tour-nav .tour-btn-sec{padding:8px 12px;font-size:11.5px}
+.tour-arrow{position:absolute;width:12px;height:12px;background:var(--ds-surface,#fff);border:1px solid var(--ds-line,#dce6e5);transform:rotate(45deg);pointer-events:none}
+.tour-arrow.abajo{top:-7px;border-right:0;border-bottom:0}
+.tour-arrow.arriba{bottom:-7px;border-left:0;border-top:0}
+.tour-arrow.derecha{left:-7px;border-top:0;border-right:0}
+.tour-arrow.izquierda{right:-7px;border-bottom:0;border-left:0}
+
+.tour-tip--hoja{left:12px!important;right:12px;top:auto!important;bottom:12px;width:auto;border-radius:16px;padding:15px 17px 13px}
+.tour-tip--hoja h3{font-size:15px}
+.tour-tip--hoja .tour-nav{flex:1;justify-content:flex-end}
+.tour-tip--hoja .tour-skip{padding-left:0}
+
+.tour-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);z-index:7200;max-width:min(430px,92vw);padding:11px 16px;border-radius:11px;border:1px solid var(--ds-line,#dce6e5);background:var(--ds-ink,#20343b);color:#fff;font-size:12px;line-height:1.45;box-shadow:0 14px 36px rgba(8,20,36,.28);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.tour-toast.visible{opacity:1;transform:translate(-50%,0)}
+.tour-toast[hidden]{display:none}
+
+.tour-hint{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:8px;padding:0;border-radius:50%;border:1px solid var(--ds-line,#dce6e5);background:var(--ds-surface-soft,#edf3f2);color:var(--ds-teal,#087f78);font:800 11px/1 inherit;vertical-align:middle;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.tour-hint:hover{background:var(--ds-teal,#087f78);border-color:var(--ds-teal,#087f78);color:#fff}
+html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
+
+@media (max-width:900px){.tour-entry-texto{display:none}.tour-entry-btn{width:36px;justify-content:center;padding:0}.tour-entry{gap:0}}
+@media (max-width:640px){
+  .tour-modal{padding:10px;align-items:flex-end}
+  .tour-modal-card{max-height:92vh;border-radius:18px}
+  .tour-center-head,.tour-center-body{padding-left:18px;padding-right:18px}
+  .tour-mod-list{grid-template-columns:minmax(0,1fr)}
+  .tour-fab{width:44px;height:44px;right:14px;bottom:14px;font-size:18px}
+  .tour-tip{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){.tour-spot,.tour-tip,.tour-toast,.tour-modal-card,.tour-barra i{transition:none!important;animation:none!important}}
+@media print{.tour-entry,.tour-fab,.tour-modal,.tour-layer,.tour-toast,.tour-hint{display:none!important}}
+</style>
+
+
+{% if not tour_compacto %}
+<div class="tour-entry">
+    <button type="button" class="tour-entry-btn" id="tourAbrirCentro" aria-haspopup="dialog" aria-controls="tourCentro" title="Abrir la guía del sistema">
+        <span class="tour-entry-icon" aria-hidden="true">?</span>
+        <span class="tour-entry-texto">Guía del sistema</span>
+    </button>
+</div>
+{% endif %}
+
+
+<button type="button" class="tour-fab" id="tourAyudaFlotante" aria-haspopup="dialog" aria-controls="tourCentro" aria-label="Abrir la guía de esta sección" title="Guía de esta sección">?</button>
+
+<!-- Bienvenida del primer ingreso -->
+<div class="tour-modal" id="tourBienvenida" hidden>
+    <div class="tour-modal-card tour-welcome" role="dialog" aria-modal="true" aria-labelledby="tourBienvenidaTitulo">
+        <header class="tour-center-head">
+            <span class="tour-mark" aria-hidden="true">?</span>
+            <div>
+                <span class="tour-eyebrow">Bienvenida</span>
+                <h2 id="tourBienvenidaTitulo">Aprende SISMOC-CUMBE paso a paso</h2>
+                <p>Una guía visual te explica cada módulo sin salir del sistema.</p>
+            </div>
+            <button type="button" class="tour-x" id="tourBienvenidaCerrar" aria-label="Cerrar bienvenida">×</button>
+        </header>
+        <div class="tour-welcome-body">
+            <p>El recorrido resalta cada elemento y te dice qué es, para qué sirve y qué ocurre al usarlo. No ejecuta operaciones ni modifica datos.</p>
+            <ul class="tour-welcome-list">
+                <li>Recorrido general de todo el sistema o guía por módulo.</li>
+                <li>Puedes avanzar, retroceder, omitir o salir cuando quieras.</li>
+                <li>Tu progreso se recuerda en esta computadora.</li>
+            </ul>
+        </div>
+        <div class="tour-welcome-foot">
+            <button type="button" class="tour-btn-pri" id="tourBienvenidaIniciar">Iniciar recorrido general</button>
+            <button type="button" class="tour-btn-sec" id="tourBienvenidaModulos">Ver módulos</button>
+            <button type="button" class="tour-skip" id="tourBienvenidaAhora">Ahora no</button>
+        </div>
+    </div>
+</div>
+
+<!-- Centro de ayuda -->
+<div class="tour-modal" id="tourCentro" hidden>
+    <div class="tour-modal-card tour-center" role="dialog" aria-modal="true" aria-labelledby="tourCentroTitulo">
+        <header class="tour-center-head">
+            <span class="tour-mark" aria-hidden="true">?</span>
+            <div>
+                <span class="tour-eyebrow">Centro de ayuda</span>
+                <h2 id="tourCentroTitulo">Guía del sistema</h2>
+                <p>Guía rápida por módulo. Elige un recorrido y repítelo cuando quieras.</p>
+            </div>
+            <button type="button" class="tour-x" id="tourCerrarCentro" aria-label="Cerrar centro de ayuda">×</button>
+        </header>
+        <div class="tour-center-body">
+            <p class="tour-center-intro">Cada recorrido explica el menú, los botones, los campos, las tablas, los filtros, los avisos y las acciones disponibles según tu rol. Los pasos sin elementos visibles se omiten automáticamente.</p>
+            <section class="tour-general-card">
+                <div>
+                    <h3>Recorrido general</h3>
+                    <p>Un paseo por el menú, la cabecera y el dashboard para entender cómo está organizado el sistema.</p>
+                </div>
+                <button type="button" class="tour-btn-pri" id="tourIniciarGeneral">Iniciar</button>
+            </section>
+            <div class="tour-mod-list" id="tourListaModulos"></div>
+            <p class="tour-reset-line"><button type="button" class="tour-reset" id="tourReiniciar">Reiniciar el progreso de las guías</button></p>
+        </div>
+    </div>
+</div>
+
+<!-- Capa del recorrido -->
+<div class="tour-layer" id="tourCapa" hidden>
+    <div class="tour-veil" id="tourVeil"></div>
+    <div class="tour-spot" id="tourSpot" hidden></div>
+    <div class="tour-tip" id="tourTip" role="dialog" aria-modal="true" aria-labelledby="tourTipTitulo" tabindex="-1" hidden>
+        <div class="tour-tip-head">
+            <span class="tour-tip-badge" id="tourTipBadge">Guía</span>
+            <span class="tour-tip-paso" id="tourPaso">Paso 1 de 1</span>
+            <button type="button" class="tour-x" id="tourCerrar" aria-label="Salir del recorrido">×</button>
+        </div>
+        <div class="tour-barra" aria-hidden="true"><i id="tourBarraFill"></i></div>
+        <h3 id="tourTipTitulo"></h3>
+        <p id="tourTipTexto"></p>
+        <div class="tour-tip-foot">
+            <button type="button" class="tour-skip" id="tourOmitir">Omitir</button>
+            <div class="tour-nav">
+                <button type="button" class="tour-btn-sec" id="tourAnterior">Anterior</button>
+                <button type="button" class="tour-btn-pri" id="tourSiguiente">Siguiente</button>
+            </div>
+        </div>
+        <span class="tour-arrow" id="tourArrow" hidden></span>
+    </div>
+</div>
+
+<div class="tour-toast" id="tourToast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+    'use strict';
+
+    var CFG = {
+        usuario: '{{ request.user.username|escapejs }}',
+        urls: {
+            dashboard: "{% url 'dashboard' %}",
+            bcp: "{% url 'bancos_importar' %}",
+            'bancos-control': "{% url 'bancos_control' %}",
+            conductores: "{% url 'conductores_importar' %}",
+            'conductores-control': "{% url 'conductores_control' %}",
+            credenciales: "{% url 'cambiar_credenciales' %}",
+            movil: "/movil/"
+        }
+    };
+
+    /* ------------------------------------------------------------------
+       Recorridos. Cada paso: t = título, d = explicación, q = selector
+       estable y has = texto visible que debe contener el elemento.
+       Un paso sin q es una lámina informativa centrada.
+       ------------------------------------------------------------------ */
+    var TOURS = {
+        general: {
+            nombre: 'Recorrido general', grupo: 'Sistema', pagina: false,
+            desc: 'Menú, cabecera, cuenta y dashboard: el mapa completo del sistema.',
+            pasos: [
+                {t: 'Bienvenido a SISMOC-CUMBE', d: 'Este recorrido te muestra cómo está organizado el sistema. Avanza con «Siguiente», vuelve con «Anterior», sal con «Omitir» o cierra con la ×. La guía solo señala elementos: no registra marcas, no guarda formularios y no modifica datos.'},
+                {q: '.sidebar', t: 'Menú lateral', d: 'Es la navegación principal. Cada opción abre un módulo de trabajo y solo aparecen las que tu rol tiene permitidas. En computadora puedes contraerlo con el botón de la cabecera para ganar espacio; en móvil se abre con el botón de menú.'},
+                {q: '.menu-category', t: 'Categorías del menú', d: 'Las opciones están agrupadas por área: Operación y Asistencia, Gestión bancaria, Gestión de conductores y Administración. Los títulos de categoría no se pulsan: solo ordenan las opciones.'},
+                {q: '.menu-link', has: 'Dashboard', t: 'Dashboard', d: 'Muestra el resumen del día: marcaciones, horas extras, jornadas por revisar, pendientes contables y el estado general de las jornadas. Es el punto de partida recomendado al iniciar la jornada.'},
+                {q: '.menu-link', has: 'Huellero', t: 'Huellero en tiempo real', d: 'Consulta las marcaciones recibidas del reloj ZKTeco y el estado de la conexión. Desde aquí también se actualiza la lista, se configura el equipo y se registra una marcación manual de respaldo.'},
+                {q: '.menu-link', has: 'Asistencia', t: 'Asistencia & HH.EE.', d: 'Permite filtrar por fechas, sede, trabajador y área; revisar las marcaciones de cada jornada, aprobar lo que esté conforme, descargar el reporte y cerrar el periodo contable.'},
+                {q: '.menu-link', has: 'Personal', t: 'Personal y jornadas', d: 'Reúne las fichas de los trabajadores, sus horarios, vacaciones, horas extras, jornadas nocturnas y descansos. Solo aparece si tu rol puede gestionar personal.'},
+                {q: '.menu-link', has: 'Importador', t: 'Importador Excel ZKTeco', d: 'Carga el archivo de asistencia exportado del reloj, valida el archivo y permite relacionar los códigos biométricos con las fichas del personal.'},
+                {q: '.menu-link', has: 'Control bancario', t: 'Control bancario', d: 'Consulta los movimientos BCP ya validados, agrupados por día, con filtros por cuenta, periodo y descripción. Los estados pendientes no aparecen aquí hasta que contabilidad los valida.'},
+                {q: '.menu-link', has: 'Importar y validar estados BCP', t: 'Importar estados BCP', d: 'Sube el PDF del estado de cuenta, revisa los movimientos detectados, corrige incidencias y valida el saldo para pasarlos al control bancario.'},
+                {q: '.menu-link', has: 'Control de conductores', t: 'Control de conductores', d: 'Muestra el calendario de viajes por conductor y día, las salidas por confirmar y las situaciones de descanso, vacaciones o permisos. También exporta el calendario a Excel.'},
+                {q: '.menu-link', has: 'Importar itinerarios', t: 'Importar itinerarios', d: 'Carga el reporte de salidas, revisa los registros del mes y confirma el reporte para que pase al control de conductores.'},
+                {q: '.sidebar-footer', t: 'Tu perfil y la sesión', d: 'Abajo se muestran tu nombre y tu rol. «Cerrar Sesión» termina la sesión de forma segura; conviene usarlo al dejar la computadora.'},
+                {q: '.top-navbar', t: 'Barra superior', d: 'Contiene el botón para contraer el menú, la ubicación actual y los accesos de la cuenta: tema claro/oscuro, notificaciones de solicitudes, guía del sistema y menú de usuario.'},
+                {q: '#workspace-location', t: 'Ubicación actual', d: 'Indica en qué módulo estás. Cambia automáticamente al abrir una sección y sirve para confirmar que estás trabajando en la pantalla correcta.'},
+                {q: '#tourAbrirCentro', t: 'Guía del sistema', d: 'Abre el centro de ayuda cuando quieras. Desde ahí puedes repetir este recorrido o iniciar el de un módulo específico. El botón flotante «?» hace lo mismo con la guía de la sección actual.'},
+                {q: '#tourAyudaFlotante', t: 'Ayuda contextual', d: 'El botón flotante te lleva directo a la guía de la sección en la que estás. También verás pequeños «?» junto a los títulos de los paneles para abrir la misma ayuda.'},
+                {q: '.dashboard-welcome', t: 'El dashboard', d: 'Los recorridos por módulo explican cada botón y cada tabla en detalle. Abre «Guía del sistema» y elige el módulo que necesitas aprender.'},
+                {t: 'Fin del recorrido general', d: 'Ya conoces la estructura del sistema. Puedes repetir esta guía desde «Guía del sistema» en cualquier momento. Ninguna explicación ejecutó operaciones ni guardó información.'}
+            ]
+        },
+
+        dashboard: {
+            nombre: 'Dashboard', grupo: 'Operación y asistencia', pagina: false,
+            desc: 'Indicadores del día, pendientes contables y estado de las jornadas.',
+            pasos: [
+                {q: null, t: 'Dashboard general', d: 'Es la vista de inicio. Reúne el resumen del día y los accesos rápidos a las tareas pendientes. Las cifras se calculan con los datos ya guardados en el sistema.'},
+                {q: '.dashboard-welcome h3', t: 'Saludo del turno', d: 'Confirma que entraste con el usuario correcto. Si compartes la computadora, revisa tu nombre y tu rol en el menú lateral antes de registrar datos.'},
+                {q: '.today-banner', t: 'Resumen de hoy', d: 'Muestra la fecha y el total de marcaciones recibidas hoy. El botón «Ver marcaciones» abre el huellero en tiempo real para revisar el detalle.'},
+                {q: '.analytics-card', has: 'Con marcación hoy', t: 'Con marcación hoy', d: 'Cuenta las personas que ya tienen al menos una marcación en el día. El número es informativo: se actualiza al refrescar el dashboard o al volver a la vista.'},
+                {q: '.analytics-card', has: 'Horas extras', t: 'Horas extras del periodo', d: 'Resume las horas extras acumuladas por área en el periodo consultado. Las barras comparan áreas; el dato exacto se revisa en Asistencia.'},
+                {q: '.analytics-card', has: 'Jornadas por revisar', t: 'Jornadas por revisar', d: 'Indica cuántas jornadas están pendientes u observadas. Es la señal para entrar a Asistencia, filtrar por estado y revisar las marcaciones.'},
+                {q: '.analytics-card', has: 'Personal activo', t: 'Personal activo', d: 'Cuenta los trabajadores activos registrados. El gráfico de barras agrupa al personal por área para dimensionar la operación.'},
+                {q: '#contable-lista-pendientes', t: 'Pendientes prioritarios', d: 'Lista los trabajadores con revisión pendiente. El enlace «Ver asistencia» abre el módulo filtrado y el botón «Revisar» de cada fila entra al detalle de esa persona. Si no hay pendientes, la tabla muestra el estado vacío.'},
+                {q: '.dashboard-chart', t: 'Estado de jornadas', d: 'El gráfico de anillo y su leyenda resumen cuántas jornadas están aprobadas, pendientes u observadas, con enlaces para abrir cada estado en Asistencia.'},
+                {q: '.today-action', t: 'Ver marcaciones', d: 'Abre el huellero en tiempo real. Es útil para comprobar si una persona ya marcó y si el equipo está enviando registros.'},
+                {q: '#tourAbrirCentro', t: 'Repetir la guía', d: 'El dashboard no tiene formularios propios. Todo lo que registras o corriges se hace en los módulos de Asistencia, Huellero, Personal o Bancos.'}
+            ]
+        },
+
+        huellero: {
+            nombre: 'Huellero en tiempo real', grupo: 'Operación y asistencia', pagina: false,
+            desc: 'Marcaciones del reloj, conexión del equipo y registro manual por DNI.',
+            pasos: [
+                {q: null, t: 'Huellero en tiempo real', d: 'Esta pantalla muestra las marcaciones que el agente local lee del reloj ZKTeco. Abrir la vista no descarga marcas nuevas: solo muestra lo que ya llegó al sistema.'},
+                {q: '#btnActualizarHuellero', t: 'Actualizar registros', d: 'Vuelve a consultar la tabla con los datos ya guardados. No se conecta al reloj; solo refresca la lista visible y actualiza la hora de la última lectura.'},
+                {q: '#btnSync', t: 'Consultar conexión del equipo', d: 'Pide al agente una comprobación de conexión con el reloj y, si responde, actualiza las marcaciones. Si falla, muestra el motivo en el estado y en el detalle.'},
+                {q: '.acciones-revision .btn-dark-outline', has: 'Configurar', t: 'Configurar conexión', d: 'Abre el cuadro de configuración del equipo. Allí se revisan IP, puerto, número de equipo, agente de la sede y ventanas de refrigerio. Los datos se administran desde el servidor: el popup es de consulta y prueba.'},
+                {q: '#estadoHuellero', t: 'Estado del equipo', d: 'Indica el equipo, la dirección configurada y si está conectado. Es lo primero que debes mirar si no aparecen marcaciones nuevas.'},
+                {q: '#detalleHuellero', t: 'Última comprobación y sincronización', d: 'Muestra cuándo se comprobó la conexión y cuándo se recibieron datos por última vez. Si la fecha es antigua, revisa que el agente esté ejecutándose en la PC de la sede.'},
+                {q: '.huellero-fecha', t: 'Filtro por rango de fechas', d: 'Elige «Desde» y «Hasta» y pulsa «Consultar» para ver marcaciones de otro periodo. «Hoy» y «Este mes» completan el rango automáticamente.'},
+                {q: '#tablaZkLive', t: 'Tabla de marcaciones', d: 'Cada fila es una marcación con fecha y hora, DNI, colaborador, evento, sede, equipo e ID biométrico. Si una persona no aparece, su código puede no estar vinculado a una ficha: eso se corrige en el Importador Excel ZKTeco.'},
+                {q: 'button', has: 'Registrar marcación manual', t: 'Registro manual por DNI', d: 'Úsalo solo si la persona no pudo marcar. Abre un formulario para elegir colaborador, tipo de marcación y canal. La marca queda registrada como respaldo y se revisa en Asistencia; no reemplaza al reloj.'}
+            ]
+        },
+
+        asistencia: {
+            nombre: 'Asistencia y horas extras', grupo: 'Operación y asistencia', pagina: false,
+            desc: 'Filtros, revisión de jornadas, aprobación, reportes y cierre del periodo.',
+            pasos: [
+                {q: null, t: 'Asistencia por trabajador', d: 'Es el módulo contable de asistencia. Permite revisar las jornadas del periodo, validar marcaciones, aprobar lo conforme y cerrar el periodo para bloquear cambios.'},
+                {q: '#alternar-filtros', t: 'Mostrar u ocultar filtros', d: 'Contrae o expande el bloque de filtros para ganar espacio en pantalla. El estado se conserva mientras permaneces en la vista.'},
+                {q: '#filtros-asistencia', t: 'Filtros del periodo', d: 'Define «Desde» y «Hasta» (obligatorios) y, si hace falta, Sede, Trabajador, Área y estado de Revisión. «Consultar» recarga la tabla con esos criterios; «Limpiar» vuelve al periodo inicial sin filtros.'},
+                {q: '[data-abrir-resumen-contable]', t: 'Resumen contable', d: 'Abre un cuadro con los totales del periodo: jornadas, horas, extras y conceptos. Es informativo y no cambia datos. Solo aparece si tu rol puede ver información contable.'},
+                {q: '.asistencia-header-actions a', has: 'Descargar Excel', t: 'Descargar Excel', d: 'Genera un archivo con la consulta actual (los mismos filtros que ves). No modifica el periodo; solo descarga la información para revisión o respaldo.'},
+                {q: '.attendance-summary', t: 'Resumen del periodo', d: 'Muestra cuántos trabajadores hay en el periodo y los filtros rápidos por estado de revisión. Pulsar un estado vuelve a consultar la tabla con ese filtro.'},
+                {q: '.tabla-trabajadores-asistencia', t: 'Tabla de trabajadores', d: 'Cada fila resume las jornadas de una persona: código importado, área, sede, días, validación y aprobación contable. Las píldoras de color indican si falta validar o aprobar.'},
+                {q: 'a', has: 'Revisar marcaciones', t: 'Revisar marcaciones', d: 'Abre el detalle de la persona para corregir entradas, salidas, refrigerios, permisos y observaciones. Cada cambio queda registrado en el historial de la jornada.'},
+                {q: '.paginacion', t: 'Paginación', d: 'Cuando hay muchos trabajadores, «Anterior» y «Siguiente» cambian de página conservando los filtros. El texto central indica la página actual y el total.'},
+                {q: '#cierre-periodo', t: 'Cierre del periodo', d: 'Cierra todas las sedes del rango consultado y bloquea los cambios. Antes de usarlo deben estar aprobadas las jornadas y conciliadas las marcaciones. Los cierres anteriores se listan con su responsable y fecha.'},
+                {q: '.confirmar-cierre', t: 'Confirmación de cierre', d: 'Marca la casilla para declarar que revisaste el periodo completo y pulsa «Cerrar periodo completo». Esta acción es definitiva para el rango: no se puede deshacer desde la pantalla.'}
+            ]
+        },
+
+        personal: {
+            nombre: 'Personal y jornadas', grupo: 'Operación y asistencia', pagina: false,
+            desc: 'Fichas, horarios, vacaciones, extras, nocturnas y descansos.',
+            pasos: [
+                {q: null, t: 'Personal y jornadas', d: 'Concentra la información laboral de cada trabajador. Desde aquí se actualizan sus datos, se programan horarios y se registran reglas de jornada, vacaciones y descansos. Solo está disponible para roles con gestión de personal.'},
+                {q: '.personal-heading', t: 'Encabezado del módulo', d: 'Reúne los accesos a la configuración de jornadas: «Programar horarios», «Jornadas» y «Días especiales». Son ventanas de administración; los cambios afectan el cálculo de asistencia.'},
+                {q: '[data-rule-popup]', has: 'Programar horarios', t: 'Programar horarios', d: 'Asigna turnos por trabajador, rango de fechas y días de aplicación. Antes de guardar, el sistema muestra los horarios disponibles y advierte si hay cruces.'},
+                {q: '[data-rule-popup]', has: 'Jornadas', t: 'Jornadas', d: 'Define las reglas generales de jornada: duración, tolerancias y criterios de cálculo. Son parámetros globales: modificarlos cambia la forma en que se interpretan las marcaciones.'},
+                {q: '[data-rule-popup]', has: 'Días especiales', t: 'Días especiales', d: 'Registra feriados, jornadas reducidas o fechas con tratamiento distinto. Se aplican al calcular las jornadas de esas fechas.'},
+                {q: '.personal-search', t: 'Buscar trabajador', d: 'Escribe nombre, DNI, código o área y pulsa «Buscar». «Limpiar» quita el filtro y vuelve al listado completo del directorio.'},
+                {q: '#buscar-personal', t: 'Campo de búsqueda', d: 'Acepta coincidencias parciales. Si no encuentras a una persona, verifica que su ficha exista y esté activa; las fichas se crean desde el Importador Excel o desde el registro de trabajadores.'},
+                {q: '.personal-directory', t: 'Directorio de trabajadores', d: 'Lista las fichas disponibles. Al elegir una persona se carga su ficha en el panel derecho para consultar o editar sus datos.'},
+                {q: '#ficha-personal', t: 'Ficha del trabajador', d: 'Reúne datos personales, días de trabajo, vacaciones, horario, modalidad, horas extras, jornadas nocturnas y descansos. Cada bloque tiene su propio botón de guardado: revisa los avisos antes de confirmar.'},
+                {q: '#ficha-personal', t: 'Datos y guardado', d: 'El código biométrico no se edita aquí: proviene de la identidad importada del Excel. Al guardar, el sistema valida los campos y muestra un mensaje de éxito o el detalle del error. Los cambios quedan asociados a tu usuario.'}
+            ]
+        },
+
+        'excel-zk': {
+            nombre: 'Importador Excel ZKTeco', grupo: 'Operación y asistencia', pagina: false,
+            desc: 'Carga del archivo del reloj y vínculo de códigos con fichas.',
+            pasos: [
+                {q: null, t: 'Importador Excel ZKTeco', d: 'Sirve para cargar el reporte de asistencia exportado del reloj y para relacionar los códigos biométricos con las fichas del personal. Es la vía de respaldo cuando el agente local no envía datos.'},
+                {q: '.zk-upload-trigger', t: 'Subir asistencia', d: 'Abre el selector de archivos y acepta .xlsx o .xls. El sistema valida tamaño, extensión y firma antes de leerlo. Al confirmar, el archivo se procesa y el resultado aparece debajo.'},
+                {q: '.zk-upload-host', t: 'Resultado de la importación', d: 'Después de subir el archivo se muestra aquí el resumen: filas leídas, marcas nuevas, duplicadas y errores. Si el archivo ya fue cargado, el sistema evita duplicar las marcaciones.'},
+                {q: '.panel-title-text', has: 'Códigos del huellero', t: 'Códigos del huellero y trabajadores', d: 'Lista los códigos vistos en los archivos junto con la ficha vinculada. Un código sin trabajador impide calcular su asistencia; por eso conviene resolverlo al importar.'},
+                {q: '.codigo-autocompletar input', t: 'Buscar código', d: 'Escribe el código, DNI o nombre para localizar una identidad. «Buscar» filtra la lista; «Limpiar» restablece la consulta.'},
+                {q: '#lista-codigos-huellero', t: 'Tabla de códigos', d: 'Muestra sede, equipo, código, trabajador vinculado y acciones. Desde cada fila puedes ver las marcaciones del código o registrar/editar la ficha si aún no existe.'},
+                {q: '#btn-abrir-envio-modal', t: 'Enviar marcaciones', d: 'Prepara el envío de las marcaciones identificadas a Asistencia. Se habilita solo cuando hay códigos vinculados y un periodo seleccionado. Revisa la lista antes de confirmar.'},
+                {q: 'button', has: 'Registrar trabajador', t: 'Registrar trabajador', d: 'Abre el formulario para crear la ficha de una persona cuyo código aún no está vinculado. Al guardar se crea la ficha de personal y se relaciona con el código; no se crea una cuenta de acceso.'},
+                {q: null, t: 'Buenas prácticas', d: 'Sube el archivo completo del periodo, revisa los códigos sin identificar y envía las marcaciones antes de cerrar el mes. Los archivos y sus resultados quedan en el historial de importaciones.'}
+            ]
+        },
+
+        bcp: {
+            nombre: 'Importar estados BCP', grupo: 'Gestión bancaria', pagina: true,
+            desc: 'PDF del banco, revisión de movimientos, validación de saldos e historial.',
+            pasos: [
+                {q: null, t: 'Importar y validar estados BCP', d: 'Este módulo recibe el PDF del estado de cuenta, extrae los movimientos y comprueba que el saldo cuadre. Los estados validados pasan al Control bancario y quedan bloqueados para edición.'},
+                {q: '.banco-months', t: 'Estados de cuenta por mes', d: 'Agrupa los estados cargados por mes e indica cuántos movimientos y archivos contiene cada uno. Pulsa un mes para filtrar la lista; «Todos los registros» quita el filtro.'},
+                {q: '.banco-filtros', t: 'Filtros de consulta', d: 'Selecciona un estado de cuenta o busca por descripción de movimiento. «Buscar» aplica los filtros y «Limpiar» los restablece. El filtro no altera los datos del banco.'},
+                {q: '[data-banco-upload]', t: 'Subir estado de cuenta', d: 'Abre el selector de PDF. Al subirlo, el sistema lee los movimientos y muestra el resultado. Si el PDF está protegido, dañado o no corresponde a BCP, avisa y no crea el estado.'},
+                {q: '.resumen', t: 'Resumen de saldos', d: 'Compara saldo inicial, abonos, cargos y saldo final del PDF. El aviso verde confirma que el cálculo coincide; el rojo indica una diferencia y bloquea la validación hasta corregirla.'},
+                {q: '.tabla', t: 'Movimientos detectados', d: 'Cada fila muestra fecha, fecha valor, descripción, cargo, abono, saldo calculado y página del PDF. El enlace «Pág. N» abre el documento original en esa página. Mientras el estado esté pendiente puedes usar «Corregir».'},
+                {q: '.banco-acciones-confirmar', t: 'Validar y pasar a control', d: 'El botón se habilita solo si no hay incidencias ni diferencia de saldo. Al validar, los movimientos quedan disponibles en Control bancario y ya no se pueden editar. «Descargar diagnóstico» guarda el detalle técnico de la revisión.'},
+                {q: '[data-bank-history-open]', t: 'Historial de revisión', d: 'Muestra quién importó, corrigió o validó cada estado y cuándo lo hizo. Es un registro de auditoría: no se edita desde aquí.'}
+            ]
+        },
+
+        'bancos-control': {
+            nombre: 'Control bancario', grupo: 'Gestión bancaria', pagina: true,
+            desc: 'Movimientos validados por cuenta, periodo y día.',
+            pasos: [
+                {q: null, t: 'Control bancario', d: 'Consulta únicamente los movimientos ya validados por contabilidad. Aquí no se importan ni se editan estados: es la vista de consulta y control.'},
+                {q: '.filtros', t: 'Filtros de movimientos', d: 'Elige la cuenta y el periodo, escribe una descripción o selecciona el tipo de movimiento (abono o cargo). «Consultar» recarga la información; «Limpiar» vuelve a la consulta inicial.'},
+                {q: 'h2', has: 'Resumen por día', t: 'Resumen por día', d: 'Agrupa abonos y cargos por fecha para ver el flujo diario. Los importes respetan el formato de moneda del banco.'},
+                {q: 'h2', has: 'Detalle de movimientos', t: 'Detalle de movimientos', d: 'Lista cada movimiento validado con fecha, descripción, cargo, abono y enlace a la página del PDF original. El detalle es de solo lectura.'},
+                {q: '.paginacion', t: 'Paginación', d: 'Cuando hay más movimientos que los que caben en una página, «Anterior» y «Siguiente» recorren los resultados sin perder los filtros aplicados.'},
+                {q: null, t: 'Origen de los datos', d: 'Si un movimiento no aparece, revisa que su estado de cuenta esté validado en «Importar y validar estados BCP». Los estados pendientes no se muestran en esta vista.'}
+            ]
+        },
+
+        conductores: {
+            nombre: 'Importar itinerarios', grupo: 'Gestión de conductores', pagina: true,
+            desc: 'Carga del reporte de salidas y confirmación para control.',
+            pasos: [
+                {q: '.cd-heading', t: 'Importar itinerarios', d: 'Carga el reporte de salidas del mes, revisa sus registros y confirma el archivo para que pase al control de conductores. La confirmación es el paso que habilita el calendario.'},
+                {q: '[data-abrir-reportes]', t: 'Reportes cargados y confirmación', d: 'Abre el cuadro con los reportes disponibles y su estado. Desde ahí se confirma el reporte completo; la confirmación incorpora todas las salidas activas del archivo, incluso si abarcan más de un mes.'},
+                {q: '#cd-upload-directo', t: 'Subir itinerarios', d: 'Abre el selector de archivos y acepta .xls, .xlsx o .xlsm. El sistema valida el formato, lee las salidas y evita duplicar viajes ya importados. Si el archivo tiene errores, muestra el detalle antes de guardar.'},
+                {q: '.cd-month-filters', t: 'Filtro por archivo y mes', d: 'Selecciona el archivo cargado y el mes que quieres revisar. «Buscar» aplica el filtro sin modificar los datos.'},
+                {q: '.cd-status-tabs', t: 'Estados de las salidas', d: 'Cambia entre todas, activas, anuladas o con cero ventas. Cada pestaña muestra su conteo y solo filtra la tabla; no cambia el estado de los viajes.'},
+                {q: '.cd-month-summary', t: 'Salidas del reporte', d: 'Lista las filas leídas del Excel con su fecha, ruta, conductor y estado. Sirve para detectar nombres mal escritos o viajes que no corresponden antes de confirmar.'},
+                {q: '.cd-table', t: 'Detalle de la tabla', d: 'Revisa cada columna: fecha, hora, ruta, conductor, bus y ventas. Las acciones por fila permiten corregir o anular una salida mientras el reporte no esté confirmado.'},
+                {q: '.cd-heading', t: 'Después de confirmar', d: 'Cuando el reporte queda confirmado, sus salidas aparecen en Control de conductores. Ese módulo calcula el calendario, las vueltas y las situaciones de cada conductor.'}
+            ]
+        },
+
+        'conductores-control': {
+            nombre: 'Control de conductores', grupo: 'Gestión de conductores', pagina: true,
+            desc: 'Calendario de viajes, vueltas, situaciones y salidas por confirmar.',
+            pasos: [
+                {q: '.cd-heading', t: 'Control de conductores', d: 'Es el tablero operativo de los conductores. Muestra el calendario del periodo, permite abrir el detalle de cada día y registrar situaciones como descanso, vacaciones o permisos. Solo trabaja con reportes ya confirmados.'},
+                {q: '.cd-heading-actions a', t: 'Descargar Excel', d: 'Exporta el calendario y el resumen del periodo consultado. El archivo respeta el rango de fechas que ves en pantalla.'},
+                {q: '[data-config-open]', t: 'Conductores', d: 'Abre el listado y la configuración de conductores: fichas, búsqueda y registro de nuevos conductores. Los cambios de ficha afectan cómo se muestran los viajes.'},
+                {q: 'form.cd-inline', t: 'Consultar periodo', d: 'Define el rango de fechas y pulsa «Consultar período». El calendario y los totales se recalculan para ese rango; no se guarda nada al consultar.'},
+                {q: '.cd-calendar-scroll', t: 'Calendario del periodo', d: 'Cada fila es un conductor y cada columna un día. Las celdas muestran el código de vueltas; el color y el texto indican el estado del día. Pulsa una celda para abrir el detalle.'},
+                {q: '[data-expand-calendar]', t: 'Ampliar calendario', d: 'Abre una versión a pantalla completa del mismo calendario para revisar periodos largos con más comodidad. Los datos son los mismos; solo cambia la presentación.'},
+                {q: '.cd-calendar-actions', t: 'Lectura de las celdas', d: 'HORA representa un trayecto, X dos trayectos y XX tres. Dos trayectos equivalen a una vuelta; las vueltas no acreditan horas ni descanso por sí solas. Las situaciones se muestran con su propio texto.'},
+                {q: '#salidas-por-confirmar', t: 'Salidas por confirmar', d: 'Agrupa las salidas con cero ventas que requieren decisión. Puedes confirmarlas como realizadas o marcarlas como canceladas; la decisión afecta el cálculo del periodo.'},
+                {q: '#detalle-dia-dialog', t: 'Detalle del día', d: 'Al pulsar una celda se abre este cuadro con los viajes de esa persona y fecha. Desde ahí se registran situaciones y observaciones. Se cierra con la × o la tecla Escape sin guardar cambios pendientes.'}
+            ]
+        },
+
+        roles: {
+            nombre: 'Roles y permisos', grupo: 'Administración', pagina: false,
+            desc: 'Matriz de roles del sistema y alcance de cada perfil.',
+            pasos: [
+                {q: null, t: 'Matriz de roles', d: 'Presenta los perfiles oficiales del sistema y el alcance de cada uno. Es una vista de consulta: no permite crear usuarios ni cambiar permisos desde aquí.'},
+                {q: '.row.g-3', t: 'Perfiles disponibles', d: 'Cada tarjeta describe un rol y las tareas que puede realizar: gerencia, administración TI, contabilidad, conducción, boletería y personal de oficina. El menú y los botones que ves dependen de tu rol.'},
+                {q: '.kpi-box', has: 'Gerente', t: 'Alcance de los permisos', d: 'Los permisos se administran fuera de esta pantalla. Si necesitas acceso a un módulo que no aparece en tu menú, solicítalo al administrador del sistema; el tour nunca cambia permisos.'}
+            ]
+        },
+
+        credenciales: {
+            nombre: 'Mis credenciales', grupo: 'Mi cuenta', pagina: true,
+            desc: 'Cambio de usuario y contraseña con validación de la clave actual.',
+            pasos: [
+                {q: null, t: 'Mis credenciales', d: 'Permite cambiar tu usuario y tu contraseña sin ayuda de administración. Tu rol y tus permisos no cambian. Si cierras el cuadro, vuelves al dashboard sin guardar.'},
+                {q: '#id_actual', t: 'Contraseña actual', d: 'Escribe la clave con la que iniciaste sesión. Es obligatoria: si no coincide, el sistema no cambia nada y muestra el error.'},
+                {q: '#id_username', t: 'Nuevo usuario', d: 'Es el nombre con el que entrarás desde ahora. Debe tener entre 3 y 150 caracteres y no puede repetirse con otro usuario.'},
+                {q: '#id_password', t: 'Nueva contraseña', d: 'Si la dejas vacía, solo se cambia el usuario. Si escribes una, debe tener al menos 12 caracteres, mayúscula, minúscula, número y símbolo.'},
+                {q: '#id_password2', t: 'Repetir nueva contraseña', d: 'Debe coincidir exactamente con la anterior. La confirmación evita guardar una clave mal escrita.'},
+                {q: '.cred-actions button', t: 'Guardar cambios', d: 'Valida los campos y guarda. Si todo es correcto, vuelve al dashboard y deberás usar las nuevas credenciales en el próximo ingreso. «Cancelar» descarta los cambios.'}
+            ]
+        },
+
+        movil: {
+            nombre: 'Aplicativo de trabajadores', grupo: 'Operación y asistencia', pagina: true,
+            desc: 'Solicitudes, comisiones, reglas de descanso y cuentas por sede.',
+            pasos: [
+                {q: '.cd-heading', t: 'Aplicativo de trabajadores', d: 'Reúne la operación móvil: solicitudes del personal, comisiones fuera de sede, reglas de descanso y cuentas de boletería por sede. Las opciones visibles dependen de tu rol.'},
+                {q: '[data-open-solicitudes]', t: 'Todas las solicitudes', d: 'Abre la lista de solicitudes del personal con su estado. Desde ahí se revisan y responden; cada decisión queda registrada con tu usuario.'},
+                {q: '[data-open-comisiones]', t: 'Comisiones registradas', d: 'Consulta las comisiones de trabajo fuera de sede y su detalle. Es una vista de control: no modifica las comisiones ya registradas.'},
+                {q: '[data-open-regla]', t: 'Regla de descanso', d: 'Define las horas continuas fuera del bus que se consideran descanso. Es una regla interna de la operación y afecta el cálculo de disponibilidad.'},
+                {q: '[data-open-cuentas]', t: 'Cuentas de Boletería por sede', d: 'Administra las cuentas de acceso de boletería asignadas a cada sede. Solo debe usarlo el personal autorizado.'},
+                {q: '.movil-settings', t: 'Configuración', d: 'El bloque de configuración concentra estas ventanas. Los cambios se guardan por formulario y el sistema confirma cada operación antes de recargar la información.'}
+            ]
+        }
+    };
+
+    var GRUPOS = ['Operación y asistencia', 'Gestión bancaria', 'Gestión de conductores', 'Administración', 'Mi cuenta'];
+
+    /* ------------------------------------------------------------------ */
+    var PREFIJO = 'sismoc.tour.v1.' + (CFG.usuario || 'anon') + '.';
+    var capa = document.getElementById('tourCapa');
+    if (!capa) { return; }
+    var spot = document.getElementById('tourSpot');
+    var tip = document.getElementById('tourTip');
+    var flecha = document.getElementById('tourArrow');
+    var badge = document.getElementById('tourTipBadge');
+    var pasoTexto = document.getElementById('tourPaso');
+    var titulo = document.getElementById('tourTipTitulo');
+    var texto = document.getElementById('tourTipTexto');
+    var barra = document.getElementById('tourBarraFill');
+    var btnAnterior = document.getElementById('tourAnterior');
+    var btnSiguiente = document.getElementById('tourSiguiente');
+    var btnOmitir = document.getElementById('tourOmitir');
+    var btnCerrar = document.getElementById('tourCerrar');
+    var bienvenida = document.getElementById('tourBienvenida');
+    var centro = document.getElementById('tourCentro');
+    var listaModulos = document.getElementById('tourListaModulos');
+    var toast = document.getElementById('tourToast');
+
+    var estado = { activo: false, clave: null, pasos: [], i: 0, objetivo: null, focoPrevio: null };
+    var temporizadorToast = null;
+    var cuadroArrastrado = null;
+
+    function norm(valor) {
+        return (valor || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function leer(clave) {
+        try {
+            var crudo = window.localStorage.getItem(PREFIJO + clave);
+            return crudo ? JSON.parse(crudo) : null;
+        } catch (error) { return null; }
+    }
+
+    function marcar(clave, valor) {
+        try {
+            window.localStorage.setItem(PREFIJO + clave, JSON.stringify({ estado: valor, fecha: new Date().toISOString() }));
+        } catch (error) { /* almacenamiento no disponible */ }
+    }
+
+    function estadoDe(clave) {
+        var dato = leer(clave);
+        return dato && dato.estado ? dato.estado : 'pendiente';
+    }
+
+    function limpiarProgreso() {
+        try {
+            var claves = [];
+            for (var i = 0; i < window.localStorage.length; i++) {
+                var k = window.localStorage.key(i);
+                if (k && k.indexOf(PREFIJO) === 0) { claves.push(k); }
+            }
+            claves.forEach(function (k) { window.localStorage.removeItem(k); });
+        } catch (error) { /* nada */ }
+    }
+
+    function esVisible(el) {
+        if (!el || !el.isConnected) { return false; }
+        var r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) { return false; }
+        var cs = window.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') { return false; }
+        return true;
+    }
+
+    function buscar(paso) {
+        if (!paso || !paso.q) { return null; }
+        var lista;
+        try { lista = document.querySelectorAll(paso.q); } catch (error) { return null; }
+        var objetivo = paso.has ? norm(paso.has) : '';
+        for (var i = 0; i < lista.length; i++) {
+            var el = lista[i];
+            if (objetivo && norm(el.textContent).indexOf(objetivo) === -1) { continue; }
+            if (esVisible(el)) { return el; }
+        }
+        return null;
+    }
+
+    function ubicacionActual() {
+        var p = (window.location.pathname || '/').toLowerCase();
+        if (document.body && document.body.classList.contains('cred-body')) { return 'credenciales'; }
+        if (p.indexOf('/bancos/control') === 0) { return 'bancos-control'; }
+        if (p.indexOf('/bancos') === 0) { return 'bcp'; }
+        if (p.indexOf('/conductores/control') === 0) { return 'conductores-control'; }
+        if (p.indexOf('/conductores') === 0) { return 'conductores'; }
+        if (p.indexOf('/mi-cuenta') === 0) { return 'credenciales'; }
+        if (p.indexOf('/movil') === 0) { return 'movil'; }
+        return 'dashboard';
+    }
+
+    function claveDeVista() {
+        var activa = document.querySelector('.view-section.active');
+        if (activa && activa.id && activa.id.indexOf('view-') === 0) {
+            var clave = activa.id.slice(5);
+            if (TOURS[clave]) { return clave; }
+        }
+        return ubicacionActual();
+    }
+
+    function navegar(destino) {
+        window.location.assign(destino);
+    }
+
+    function irPagina(clave) {
+        var base = CFG.urls[clave];
+        if (!base) { return false; }
+        navegar(base + (base.indexOf('?') >= 0 ? '&' : '?') + 'tour=' + encodeURIComponent(clave));
+        return true;
+    }
+
+    /* ------------------------------- Interfaz ------------------------------- */
+    function bloquearScroll(activo) {
+        document.documentElement.classList.toggle('tour-sin-scroll', !!activo);
+    }
+
+    function avisar(mensaje) {
+        if (!toast) { return; }
+        toast.textContent = mensaje;
+        toast.hidden = false;
+        window.clearTimeout(temporizadorToast);
+        window.requestAnimationFrame(function () { toast.classList.add('visible'); });
+        temporizadorToast = window.setTimeout(function () {
+            toast.classList.remove('visible');
+            window.setTimeout(function () { toast.hidden = true; }, 220);
+        }, 4200);
+    }
+
+    function abrirModal(caja) {
+        if (!caja) { return; }
+        caja.hidden = false;
+        bloquearScroll(true);
+        var boton = caja.querySelector('.tour-btn-pri, .tour-x');
+        if (boton) { boton.focus({ preventScroll: true }); }
+    }
+
+    function cerrarModal(caja) {
+        if (caja) { caja.hidden = true; }
+        if ((!centro || centro.hidden) && !estado.activo) { bloquearScroll(false); }
+    }
+
+    function pintarLista() {
+        if (!listaModulos) { return; }
+        listaModulos.textContent = '';
+        var claves = Object.keys(TOURS).filter(function (k) { return k !== 'general'; });
+        GRUPOS.forEach(function (grupo) {
+            var delGrupo = claves.filter(function (k) { return TOURS[k].grupo === grupo; });
+            if (!delGrupo.length) { return; }
+            var tituloGrupo = document.createElement('h3');
+            tituloGrupo.className = 'tour-group-title';
+            tituloGrupo.textContent = grupo;
+            listaModulos.appendChild(tituloGrupo);
+
+            delGrupo.forEach(function (clave) {
+                var def = TOURS[clave];
+                var estadoActual = estadoDe(clave);
+
+                var tarjeta = document.createElement('article');
+                tarjeta.className = 'tour-mod';
+
+                var superior = document.createElement('div');
+                superior.className = 'tour-mod-top';
+
+                var nombre = document.createElement('h3');
+                nombre.textContent = def.nombre;
+
+                var etiqueta = document.createElement('span');
+                etiqueta.className = 'tour-estado ' + estadoActual;
+                etiqueta.textContent = estadoActual === 'completado' ? 'Completado' : (estadoActual === 'omitido' ? 'Omitido' : 'Pendiente');
+
+                superior.appendChild(nombre);
+                superior.appendChild(etiqueta);
+
+                var descripcion = document.createElement('p');
+                descripcion.textContent = def.desc;
+
+                var boton = document.createElement('button');
+                boton.type = 'button';
+                boton.className = 'tour-mod-btn';
+                boton.textContent = estadoActual === 'pendiente' ? 'Recorrer' : 'Repetir';
+                boton.addEventListener('click', function () { iniciar(clave); });
+
+                tarjeta.appendChild(superior);
+                tarjeta.appendChild(descripcion);
+                tarjeta.appendChild(boton);
+                listaModulos.appendChild(tarjeta);
+            });
+        });
+    }
+
+    function abrirCentro() {
+        pintarLista();
+        cerrarModal(bienvenida);
+        abrirModal(centro);
+    }
+
+    function mostrarBienvenida() {
+        if (leer('bienvenida')) { return; }
+        abrirModal(bienvenida);
+    }
+
+    /* ------------------------------ Motor del tour ------------------------------ */
+    function asegurarVisible(el) {
+        var r = el.getBoundingClientRect();
+        var margenSuperior = 96;
+        var margenInferior = window.innerWidth <= 640 ? Math.min(330, window.innerHeight * 0.46) : 48;
+        if (r.top < margenSuperior || r.bottom > (window.innerHeight - margenInferior)) {
+            try {
+                el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            } catch (error) { el.scrollIntoView(); }
+        }
+    }
+
+    function medir() {
+        if (!estado.activo) { return; }
+        var el = estado.objetivo;
+        var capaRect = capa.getBoundingClientRect();
+        var baseX = capaRect.left || 0;
+        var baseY = capaRect.top || 0;
+        var boxW = capaRect.width || window.innerWidth;
+        var boxH = capaRect.height || window.innerHeight;
+        var movil = window.innerWidth <= 640 || boxW <= 520;
+        var r = null;
+        tip.style.visibility = '';
+
+        if (el && esVisible(el)) {
+            var rc = el.getBoundingClientRect();
+            r = {
+                left: rc.left - baseX,
+                top: rc.top - baseY,
+                width: rc.width,
+                height: rc.height,
+                right: rc.left - baseX + rc.width,
+                bottom: rc.top - baseY + rc.height
+            };
+            var pad = movil ? 6 : 8;
+            var izq = Math.max(4, Math.min(r.left - pad, boxW - 12));
+            var arr = Math.max(4, Math.min(r.top - pad, boxH - 12));
+            var ancho = Math.max(6, Math.min(r.width + pad * 2, boxW - izq - 4));
+            var alto = Math.max(6, Math.min(r.height + pad * 2, boxH - arr - 4));
+            spot.style.left = Math.round(izq) + 'px';
+            spot.style.top = Math.round(arr) + 'px';
+            spot.style.width = Math.round(ancho) + 'px';
+            spot.style.height = Math.round(alto) + 'px';
+        }
+
+        if (movil) {
+            tip.classList.add('tour-tip--hoja');
+            tip.style.left = '';
+            tip.style.top = '';
+            flecha.hidden = true;
+            return;
+        }
+        tip.classList.remove('tour-tip--hoja');
+        tip.style.visibility = 'hidden';
+        var tw = tip.offsetWidth;
+        var th = tip.offsetHeight;
+        var margen = 12;
+        var hueco = 15;
+        var colocacion = 'centro';
+        var izquierda;
+        var arriba;
+
+        if (r) {
+            var esAlto = r.height > boxH * 0.52;
+            var espacioDerecha = boxW - r.right;
+            var espacioIzquierda = r.left;
+            var espacioAbajo = boxH - r.bottom;
+            var espacioArriba = r.top;
+            var colocarLado = esAlto && (espacioDerecha >= tw + hueco + margen || espacioIzquierda >= tw + hueco + margen);
+            if (colocarLado && espacioDerecha >= espacioIzquierda) {
+                izquierda = r.right + hueco;
+                arriba = r.top + r.height / 2 - th / 2;
+                colocacion = 'derecha';
+            } else if (colocarLado) {
+                izquierda = r.left - tw - hueco;
+                arriba = r.top + r.height / 2 - th / 2;
+                colocacion = 'izquierda';
+            } else if (espacioAbajo >= th + hueco + margen || espacioAbajo >= espacioArriba) {
+                arriba = r.bottom + hueco;
+                izquierda = r.left + r.width / 2 - tw / 2;
+                colocacion = 'abajo';
+            } else {
+                arriba = r.top - th - hueco;
+                izquierda = r.left + r.width / 2 - tw / 2;
+                colocacion = 'arriba';
+            }
+        } else {
+            arriba = (boxH - th) / 2;
+            izquierda = (boxW - tw) / 2;
+        }
+
+        izquierda = Math.max(margen, Math.min(izquierda, boxW - tw - margen));
+        arriba = Math.max(margen + 4, Math.min(arriba, boxH - th - margen));
+        tip.style.left = Math.round(izquierda) + 'px';
+        tip.style.top = Math.round(arriba) + 'px';
+        tip.style.visibility = '';
+
+        if (r && colocacion !== 'centro') {
+            flecha.hidden = false;
+            flecha.className = 'tour-arrow ' + colocacion;
+            flecha.style.left = '';
+            flecha.style.top = '';
+            if (colocacion === 'derecha' || colocacion === 'izquierda') {
+                var centroVertical = r.top + r.height / 2;
+                flecha.style.top = Math.round(Math.max(16, Math.min(centroVertical - arriba - 6, th - 30))) + 'px';
+            } else {
+                var centroObjetivo = r.left + r.width / 2;
+                flecha.style.left = Math.round(Math.max(16, Math.min(centroObjetivo - izquierda - 6, tw - 30))) + 'px';
+            }
+        } else {
+            flecha.hidden = true;
+        }
+    }
+
+    function ir(indice) {
+        if (!estado.activo) { return; }
+        if (indice < 0) { indice = 0; }
+        if (indice >= estado.pasos.length) { terminar('completado'); return; }
+        estado.i = indice;
+        var paso = estado.pasos[indice];
+
+        badge.textContent = 'Guía · ' + TOURS[estado.clave].nombre;
+        pasoTexto.textContent = 'Paso ' + (indice + 1) + ' de ' + estado.pasos.length;
+        titulo.textContent = paso.t;
+        texto.textContent = paso.d;
+        barra.style.width = (((indice + 1) / estado.pasos.length) * 100) + '%';
+        btnAnterior.disabled = indice === 0;
+        btnSiguiente.textContent = indice === estado.pasos.length - 1 ? 'Finalizar' : 'Siguiente';
+        tip.hidden = false;
+
+        var objetivo = paso.q ? buscar(paso) : null;
+        estado.objetivo = objetivo;
+
+        if (objetivo) {
+            capa.classList.remove('sin-objetivo');
+            spot.hidden = false;
+            asegurarVisible(objetivo);
+        } else {
+            capa.classList.add('sin-objetivo');
+            spot.hidden = true;
+        }
+
+        window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(medir);
+        });
+        window.setTimeout(medir, 340);
+        try { tip.focus({ preventScroll: true }); } catch (error) { tip.focus(); }
+    }
+
+    function siguiente() {
+        if (!estado.activo) { return; }
+        if (estado.i >= estado.pasos.length - 1) { terminar('completado'); return; }
+        ir(estado.i + 1);
+    }
+
+    function anterior() {
+        if (!estado.activo || estado.i === 0) { return; }
+        ir(estado.i - 1);
+    }
+
+    function moverCapa() {
+        var dialogo = document.querySelector('dialog[open]');
+        var host = dialogo || document.body;
+        if (capa.parentNode !== host) { host.appendChild(capa); }
+        if (toast && toast.parentNode !== host) { host.appendChild(toast); }
+    }
+
+    function arrancar(clave) {
+        var def = TOURS[clave];
+        if (!def) { return; }
+        cerrarModal(bienvenida);
+        cerrarModal(centro);
+        marcar('bienvenida', 'vista');
+
+        var pasos = def.pasos.filter(function (paso) { return !paso.q || buscar(paso); });
+        if (!pasos.length) {
+            avisar('No hay elementos visibles de este módulo en esta pantalla.');
+            return;
+        }
+
+        estado = { activo: true, clave: clave, pasos: pasos, i: 0, objetivo: null, focoPrevio: document.activeElement };
+        moverCapa();
+        capa.hidden = false;
+        bloquearScroll(true);
+        document.documentElement.classList.add('tour-activo');
+        ir(0);
+    }
+
+    function cerrarCapa() {
+        capa.hidden = true;
+        spot.hidden = true;
+        tip.hidden = true;
+        capa.classList.remove('sin-objetivo');
+        document.documentElement.classList.remove('tour-activo');
+        var previo = estado.focoPrevio;
+        estado.activo = false;
+        estado.objetivo = null;
+        bloquearScroll(false);
+        if (previo && previo.focus) { try { previo.focus({ preventScroll: true }); } catch (error) { /* nada */ } }
+        inyectarAyudas();
+    }
+
+    function terminar(resultado) {
+        if (!estado.activo) { return; }
+        var clave = estado.clave;
+        marcar(clave, resultado);
+        cerrarCapa();
+        if (resultado === 'completado') {
+            avisar('Recorrido completado. Puedes repetirlo desde «Guía del sistema».');
+        } else {
+            avisar('Recorrido omitido. Lo encuentras en «Guía del sistema».');
+        }
+    }
+
+    function salir() {
+        if (!estado.activo) { return; }
+        terminar('omitido');
+    }
+
+    /* --------------------------- Navegación de módulos --------------------------- */
+    function iniciar(clave) {
+        if (!TOURS[clave]) { return; }
+        cerrarModal(centro);
+        cerrarModal(bienvenida);
+        marcar('bienvenida', 'vista');
+
+        var vista = document.getElementById('view-' + clave);
+        if (vista) {
+            var params = new URLSearchParams(window.location.search);
+            var vistaActual = params.get('vista') || 'dashboard';
+            if (!vista.classList.contains('active')) {
+                if ((clave === 'personal' || clave === 'excel-zk') && vistaActual !== clave) {
+                    navegar('?vista=' + encodeURIComponent(clave) + '&tour=' + encodeURIComponent(clave));
+                    return;
+                }
+                if (typeof window.mostrarSeccion === 'function') {
+                    try { window.mostrarSeccion(clave); } catch (error) { /* nada */ }
+                }
+            }
+            window.setTimeout(function () { arrancar(clave); }, 60);
+            return;
+        }
+
+        if (TOURS[clave].pagina && ubicacionActual() !== clave) {
+            if (irPagina(clave)) { return; }
+        }
+        arrancar(clave);
+    }
+
+    /* ------------------------------ Ayudas «?» ------------------------------ */
+    function inyectarAyudas() {
+        if (document.body && document.body.classList.contains('cred-body')) { return; }
+        var activa = document.querySelector('.view-section.active');
+        var ambito = activa || document.querySelector('.main-wrapper') || document.body;
+        var titulos = ambito.querySelectorAll('h3.panel-title-text, .cd-section-heading h2, .personal-heading h1, .cd-heading h1, .today-heading h3');
+        var puestos = 0;
+        Array.prototype.forEach.call(titulos, function (encabezado) {
+            if (puestos >= 2) { return; }
+            if (!encabezado || encabezado.closest('dialog')) { return; }
+            if (encabezado.querySelector('.tour-hint')) { return; }
+            if (!norm(encabezado.textContent)) { return; }
+            var boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'tour-hint';
+            boton.textContent = '?';
+            boton.title = 'Abrir la guía de esta sección';
+            boton.setAttribute('aria-label', 'Abrir la guía de esta sección');
+            boton.addEventListener('click', function (evento) {
+                evento.preventDefault();
+                evento.stopPropagation();
+                iniciar(claveDeVista());
+            });
+            encabezado.appendChild(boton);
+            puestos += 1;
+        });
+    }
+
+    /* ------------------------------- Eventos ------------------------------- */
+    btnSiguiente.addEventListener('click', siguiente);
+    btnAnterior.addEventListener('click', anterior);
+    btnOmitir.addEventListener('click', salir);
+    btnCerrar.addEventListener('click', salir);
+
+    var abrirCentroBtn = document.getElementById('tourAbrirCentro');
+    if (abrirCentroBtn) { abrirCentroBtn.addEventListener('click', abrirCentro); }
+    document.getElementById('tourAyudaFlotante').addEventListener('click', abrirCentro);
+    document.getElementById('tourCerrarCentro').addEventListener('click', function () { cerrarModal(centro); });
+
+    document.getElementById('tourIniciarGeneral').addEventListener('click', function () { iniciar('general'); });
+
+    document.getElementById('tourBienvenidaIniciar').addEventListener('click', function () { iniciar('general'); });
+    document.getElementById('tourBienvenidaModulos').addEventListener('click', abrirCentro);
+    document.getElementById('tourBienvenidaCerrar').addEventListener('click', function () {
+        marcar('bienvenida', 'vista');
+        cerrarModal(bienvenida);
+    });
+    document.getElementById('tourBienvenidaAhora').addEventListener('click', function () {
+        marcar('bienvenida', 'vista');
+        cerrarModal(bienvenida);
+    });
+
+    document.getElementById('tourReiniciar').addEventListener('click', function (evento) {
+        var boton = evento.currentTarget;
+        if (boton.getAttribute('data-confirmar') !== 'si') {
+            boton.setAttribute('data-confirmar', 'si');
+            boton.textContent = '¿Seguro? Pulsa otra vez para borrar el progreso';
+            window.setTimeout(function () {
+                boton.removeAttribute('data-confirmar');
+                boton.textContent = 'Reiniciar el progreso de las guías';
+            }, 5000);
+            return;
+        }
+        limpiarProgreso();
+        boton.removeAttribute('data-confirmar');
+        boton.textContent = 'Progreso reiniciado';
+        pintarLista();
+        avisar('Progreso de las guías reiniciado en esta computadora.');
+    });
+
+    [bienvenida, centro].forEach(function (caja) {
+        if (!caja) { return; }
+        caja.addEventListener('click', function (evento) {
+            if (evento.target === caja) {
+                if (caja === bienvenida) { marcar('bienvenida', 'vista'); }
+                cerrarModal(caja);
+            }
+        });
+    });
+
+    document.addEventListener('keydown', function (evento) {
+        if (evento.key === 'Escape') {
+            if (estado.activo) { salir(); return; }
+            if (bienvenida && !bienvenida.hidden) { marcar('bienvenida', 'vista'); cerrarModal(bienvenida); return; }
+            if (centro && !centro.hidden) { cerrarModal(centro); return; }
+        }
+        if (!estado.activo) { return; }
+        if (evento.key === 'ArrowRight') { evento.preventDefault(); siguiente(); }
+        if (evento.key === 'ArrowLeft') { evento.preventDefault(); anterior(); }
+        if (evento.key === 'Tab') {
+            var enfocables = tip.querySelectorAll('button:not([disabled])');
+            if (!enfocables.length) { return; }
+            var primero = enfocables[0];
+            var ultimo = enfocables[enfocables.length - 1];
+            if (evento.shiftKey && document.activeElement === primero) { evento.preventDefault(); ultimo.focus(); }
+            else if (!evento.shiftKey && document.activeElement === ultimo) { evento.preventDefault(); primero.focus(); }
+        }
+    });
+
+    var pendienteMedir = false;
+    function solicitarMedir() {
+        if (!estado.activo) { return; }
+        if (pendienteMedir) { return; }
+        pendienteMedir = true;
+        window.requestAnimationFrame(function () { pendienteMedir = false; medir(); });
+    }
+    window.addEventListener('scroll', solicitarMedir, true);
+    window.addEventListener('resize', solicitarMedir);
+
+    document.addEventListener('click', function (evento) {
+        if (evento.target.closest && evento.target.closest('.menu-link')) {
+            window.setTimeout(inyectarAyudas, 360);
+        }
+    });
+
+    /* -------------------------- Arranque de la página -------------------------- */
+    function autoArranque() {
+        var params = new URLSearchParams(window.location.search);
+        var clave = params.get('tour');
+        if (!clave || !TOURS[clave]) { return; }
+
+        if (TOURS[clave].pagina && ubicacionActual() !== clave && CFG.urls[clave]) {
+            navegar(CFG.urls[clave] + '?tour=' + encodeURIComponent(clave));
+            return;
+        }
+
+        try {
+            var url = new URL(window.location.href);
+            url.searchParams.delete('tour');
+            window.history.replaceState(null, '', url.pathname + (url.search ? url.search : '') + url.hash);
+        } catch (error) { /* nada */ }
+
+        window.setTimeout(function () { iniciar(clave); }, 420);
+    }
+
+    function iniciarPagina() {
+        moverCapa();
+        inyectarAyudas();
+        autoArranque();
+
+        if (!new URLSearchParams(window.location.search).get('tour') && ubicacionActual() !== 'credenciales') {
+            window.setTimeout(mostrarBienvenida, 1100);
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarPagina);
+    } else {
+        iniciarPagina();
+    }
+})();
+</script>
