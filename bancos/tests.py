@@ -1,5 +1,7 @@
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
+from openpyxl import load_workbook
 from django.test import TestCase
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,6 +12,33 @@ from .forms import MovimientoForm, ImportarForm
 
 
 class FlujoBancarioTests(TestCase):
+    def test_exportacion_excel_periodo_validado(self):
+        url = reverse('bancos_control')
+        self.assertEqual(self.client.get(url, {'estado': self.estado.pk, 'exportar': 'excel'}).status_code, 404)
+        self.assertContains(self.client.get(url), 'Exportar período a Excel')
+        self.estado.estado = 'VALIDADO'
+        self.estado.save(update_fields=['estado'])
+        Movimiento.objects.create(estado_cuenta=self.estado, orden=2, pagina=1, fecha=date(2026, 7, 2), fecha_valor=date(2026, 7, 2), descripcion='Comisión', cargo=5)
+        self.assertContains(self.client.get(url, {'estado': self.estado.pk}), 'Exportar período a Excel')
+        respuesta = self.client.get(url, {'estado': self.estado.pk, 'exportar': 'excel'})
+        self.assertEqual(respuesta.status_code, 200)
+        libro = load_workbook(BytesIO(respuesta.content))
+        hoja = libro.active
+        self.assertEqual(hoja['B1'].value, self.estado.cuenta)
+        self.assertEqual(hoja['C5'].value, 'Descripción operación')
+        self.assertEqual(hoja['G5'].value, 'Operación - Número')
+        self.assertEqual(hoja['D6'].value, 45)
+        self.assertEqual(hoja['E6'].value, 145)
+        self.assertEqual(hoja['D7'].value, -5)
+        self.assertEqual(hoja['E7'].value, 140)
+        self.assertIsNone(hoja['G6'].value)
+        self.assertEqual(hoja.auto_filter.ref, 'A5:K7')
+        self.assertEqual(self.client.get(url, {'exportar': 'excel'}).status_code, 400)
+        self.movimiento.descripcion = '=HYPERLINK("https://example.invalid")'
+        self.movimiento.save(update_fields=['descripcion'])
+        hoja = load_workbook(BytesIO(self.client.get(url, {'estado': self.estado.pk, 'exportar': 'excel'}).content)).active
+        self.assertEqual(hoja['C6'].data_type, 's')
+
     def test_importador_y_revision_comparten_pantalla_y_menu(self):
         response=self.client.get(reverse('bancos_importar'))
         self.assertContains(response,'Estados de cuenta por mes')
@@ -21,13 +50,13 @@ class FlujoBancarioTests(TestCase):
         self.assertContains(response,f'action="{reverse("bancos_detalle",args=[self.estado.pk])}"')
         self.assertRedirects(self.client.get(reverse('bancos_validacion')),reverse('bancos_importar')+'?situacion=PENDIENTE')
 
-    def test_ficha_al_inicio_se_actualiza_con_el_mes(self):
+    def test_ficha_del_mes_seleccionado_se_actualiza(self):
         agosto = EstadoCuenta.objects.create(cuenta='999-AGOSTO', inicio=date(2026,8,1), fin=date(2026,8,31), saldo_inicial=0, saldo_final=0, huella='d'*64, creado_por=self.contadora)
         for mes, estado in [('2026-07', self.estado), ('2026-08', agosto)]:
             response = self.client.get(reverse('bancos_importar'), {'mes':mes, 'archivo':self.estado.pk})
             self.assertEqual(response.context['estado'].pk, estado.pk)
             html = response.content.decode()
-            self.assertLess(html.index('class="banco-ficha"'), html.index('class="banco-import-list"'))
+            self.assertLess(html.index('class="banco-import-list"'), html.index('class="banco-ficha"'))
             self.assertContains(response, estado.cuenta)
             self.assertEqual(html.count('class="banco-ficha"'), 1)
 

@@ -11,11 +11,13 @@ from django.utils import timezone
 from .models import *
 from .views import exigir, rol, GESTION, VENTAS, Problema, fecha, instante, hash_token, disponibilidad, aviso_operacion, publicar_marca
 
-def gestionar(accion, p, d):
+def gestionar(accion, p, d, permitir_correccion=False):
     if accion == 'asignar_embarque':
         rol(p,VENTAS)
         op=Operacion.objects.select_for_update().select_related('salida').get(pk=d['viaje'])
         exigir(op.estado in ['PROGRAMADO','EN_CURSO'],'El viaje ya está cerrado.',409)
+        exigir(permitir_correccion or not op.embarcadores.exists(),
+               'El responsable ya está asignado; corríjalo desde la web.', 409)
         encargado=Perfil.objects.select_related('usuario').get(pk=d['perfil'],activo=True,usuario__is_active=True,usuario__esta_activo=True)
         from .views import asignado
         exigir(encargado.usuario.rol=='OPERADOR_EMBARQUE' or asignado(op,encargado),'Seleccione un embarcador o un conductor asignado al viaje.')
@@ -94,6 +96,8 @@ def gestionar(accion, p, d):
         rol(p, VENTAS)
         op = Operacion.objects.select_for_update().select_related('salida').get(pk=d['viaje'])
         exigir(op.estado == 'PROGRAMADO', 'Solo puede cambiar una salida programada.', 409)
+        exigir(permitir_correccion or (not op.salida.conductor_uno_id and not op.salida.conductor_dos_id),
+               'Los conductores ya están asignados; corríjalos desde la web.', 409)
         a, b = Perfil.objects.get(pk=d['uno']), Perfil.objects.get(pk=d['dos'])
         exigir(a.pk != b.pk and a.conductor_id and b.conductor_id and a.activo and b.activo, 'Seleccione dos conductores distintos y activos.')
         s = op.salida

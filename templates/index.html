@@ -743,7 +743,7 @@
             <div class="top-title">
                 <nav class="workspace-breadcrumb" aria-label="Ubicación"><span>SISMOC</span><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow"></use></svg><strong id="workspace-location">Inicio</strong></nav>
             </div>
-            {% include '_guia_rapida.html' %}
+            {% include '_tour_guiado.html' %}
             <div class="header-account">
                 {% if solo_consulta %}<span class="solo-consulta-badge">Solo consulta</span>{% endif %}
                 {% include '_theme_toggle.html' %}
@@ -1039,13 +1039,14 @@
     =================================================================== -->
     <div class="custom-modal-backdrop" id="modalMarcacion">
         <div class="custom-modal-box">
-            <h4 style="font-family: 'Outfit', sans-serif; font-weight: 800; margin-bottom: 15px; color: white;">
+            <h4 style="font-family: 'Outfit', sans-serif; font-weight: 800; margin-bottom: 15px; color: var(--ds-ink, #20343b);">
                 📱 Marcar Asistencia en Tiempo Real
             </h4>
             
             <div class="mb-3">
-                <label class="form-label" style="font-size: 0.85rem; color: var(--text-muted);">Colaborador / DNI:</label>
-                <select class="form-select bg-dark text-white border-secondary" id="dniSelect">
+                <label for="dniSelect" class="form-label" style="font-size: 0.85rem; color: var(--text-muted);">Colaborador / DNI:</label>
+                <select class="form-select bg-dark text-white border-secondary" id="dniSelect" data-buscador-inteligente="true" data-buscador-placeholder="Escribe nombre o DNI…" data-buscador-incluir-vacio="false">
+                    <option value=""></option>
                     {% for u in usuarios_asistencia %}<option value="{{ u.dni }}">{{ u.nombre_corto }} · {{ u.dni }}</option>{% endfor %}
                 </select>
             </div>
@@ -1129,6 +1130,15 @@
 
         async function confirmarMarcacion() {
             const dni = document.getElementById('dniSelect').value;
+            if (!dni) {
+                const buscador = document.getElementById('dniSelect-buscar');
+                if (buscador) {
+                    buscador.setCustomValidity('Selecciona un colaborador de las sugerencias.');
+                    buscador.reportValidity();
+                    buscador.focus();
+                }
+                return;
+            }
             const tipo = document.getElementById('tipoSelect').value;
             const origen = document.getElementById('origenSelect').value;
 
@@ -1159,6 +1169,9 @@
         if (vistaInicial === 'bcp') window.location.replace('{% url "bancos_importar" %}');
         if (vistaInicial && document.getElementById('view-' + vistaInicial)) mostrarSeccion(vistaInicial);
     </script>
+    <link rel="stylesheet" href="{% static 'buscador_inteligente.css' %}?v=20261127-1">
+    <script src="{% static 'autocompletado.js' %}?v=20261128-1" defer></script>
+    <script src="{% static 'buscador_inteligente.js' %}?v=20261127-1" defer></script>
     <script src="{% static 'importacion_progreso.js' %}?v=20261024-1" defer></script>
     <script src="{% static 'interfaz.js' %}?v=20261127-menu-centro-aplicativo" defer></script>
     {% if solo_consulta %}<script src="{% static 'solo_consulta.js' %}?v=20261127-1" defer></script>{% endif %}

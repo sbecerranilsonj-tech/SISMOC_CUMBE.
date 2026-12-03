@@ -96,6 +96,8 @@ def datos_viaje(op, p, cache):
         'programacion_manual': s.original.get('origen_programacion') == 'MANUAL',
         'estado_salida': s.estado_operativo,
         'conductor_1': str(s.conductor_uno or ''), 'conductor_2': str(s.conductor_dos or ''),
+        'responsables_embarque': list(op.embarcadores.values_list('id', flat=True)),
+        'responsables_embarque_nombres': [nombre(x) for x in op.embarcadores.select_related('trabajador', 'usuario')],
         'pasajeros': s.pasajes_vendidos, 'conduce': op.conduciendo_id == p.pk,
         'relevo_pendiente': op.relevo_pendiente_id == p.pk, 'embarque': bool(p.usuario.rol in VENTAS or op.pk in cache['embarques'] or asignado(op,p)),
         'asignado': bool(asignado(op, p)),
@@ -604,7 +606,8 @@ def ejecutar(accion, p, d, sesion):
         return {'mensaje': 'Verificación guardada.'}
     if accion == 'incidencia':
         op = Operacion.objects.select_related('salida').get(pk=d['viaje'])
-        exigir(visible(op, p), 'Viaje no autorizado.', 403)
+        exigir(p.usuario.rol not in VENTAS and bool(asignado(op, p)),
+               'Solo un conductor asignado puede reportar incidencias o gastos.', 403)
         exigir(5 <= len(d.get('descripcion', '')) <= 2000, 'Describa la incidencia.')
         monto = Decimal(str(d['monto'])) if d.get('monto') else None
         exigir(monto is None or monto.is_finite() and 0 <= monto <= 99999999, 'Importe inválido.')

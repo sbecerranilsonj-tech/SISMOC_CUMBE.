@@ -75,7 +75,7 @@ void main() {
     expect(find.text('No hay viajes para esta búsqueda.'), findsOneWidget);
   });
 
-  testWidgets('Gestionar conserva las cuatro acciones del viaje',
+  testWidgets('Gestionar no reasigna conductores ni reporta gastos desde ventas',
       (tester) async {
     final calls = <String>[];
     await tester.pumpWidget(screen(
@@ -85,22 +85,19 @@ void main() {
       onIncident: (trip) => calls.add('incidencia:${trip['id']}'),
     ));
     for (final label in [
-      'Asignar conductores',
       'Asignar embarcador',
       'Cargar pasajeros',
-      'Reportar incidencia o gasto'
     ]) {
       await tester.tap(find.text('Gestionar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
-    expect(calls, [
-      'conductores:101',
-      'embarcador:101',
-      'pasajeros:101',
-      'incidencia:101'
-    ]);
+    expect(calls, ['embarcador:101', 'pasajeros:101']);
+    await tester.tap(find.text('Gestionar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Asignar conductores'), findsNothing);
+    expect(find.text('Reportar incidencia o gasto'), findsNothing);
   });
 
   testWidgets('Subir itinerarios queda al borde derecho y Ver viaje funciona',

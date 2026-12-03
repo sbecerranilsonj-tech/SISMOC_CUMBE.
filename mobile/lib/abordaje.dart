@@ -192,7 +192,7 @@ class _PanelAbordajeState extends State<PanelAbordaje> {
           setState(() => grupo = s.first);
           cargar();
         }),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         if (grupo == 2)
           _tarjeta([Row(children: [
             Container(width: 34, height: 34,
@@ -211,8 +211,6 @@ class _PanelAbordajeState extends State<PanelAbordaje> {
               tooltip: 'Cambiar mes', icon: const Icon(Icons.calendar_month_outlined,
                 color: _acento)),
           ])]),
-        const SizedBox(height: 12),
-        const SizedBox(height: 16),
         Row(children: [
           if (grupo == 2) ...[
           Expanded(child: TextField(controller: buscadorViajes,

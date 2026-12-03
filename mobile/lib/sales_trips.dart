@@ -172,8 +172,11 @@ class _SalesTripsViewState extends State<SalesTripsView> {
                     : '${trip[key]}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    color: Color(0xff415269), fontSize: 12, height: 1.5)),
+                 style: const TextStyle(
+                     color: Color(0xff415269), fontSize: 12, height: 1.5)),
+          Text(
+              'Responsable: ${((trip['responsables_embarque_nombres'] ?? []) as List).isEmpty ? 'Sin asignar' : (trip['responsables_embarque_nombres'] as List).join(', ')}',
+              style: const TextStyle(color: _muted, fontSize: 12)),
           const SizedBox(height: 8),
           Text('Pasajeros: ${trip['pasajeros'] ?? 'sin información'}',
               style: const TextStyle(color: _muted, fontSize: 12)),
@@ -212,15 +215,16 @@ class _SalesTripsViewState extends State<SalesTripsView> {
                 tooltip: 'Gestionar viaje',
                 onSelected: (value) => manage(value, trip),
                 itemBuilder: (_) => [
-                  action(
-                      'drivers', Icons.people_outline, 'Asignar conductores'),
-                  if (['PROGRAMADO', 'EN_CURSO'].contains(trip['estado']))
+                  if ('${trip['conductor_1'] ?? ''}'.isEmpty &&
+                      '${trip['conductor_2'] ?? ''}'.isEmpty)
+                    action(
+                        'drivers', Icons.people_outline, 'Asignar conductores'),
+                  if (['PROGRAMADO', 'EN_CURSO'].contains(trip['estado']) &&
+                      ((trip['responsables_embarque'] ?? []) as List).isEmpty)
                     action(
                         'boarding', Icons.badge_outlined, 'Asignar embarcador'),
                   action('passengers', Icons.upload_file_outlined,
                       'Cargar pasajeros'),
-                  action('incident', Icons.report_outlined,
-                      'Reportar incidencia o gasto'),
                 ],
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 46),

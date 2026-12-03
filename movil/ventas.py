@@ -61,7 +61,7 @@ def ventas(request):
                 elif accion=='resolver_incidencia':
                     pass
                 else:raise Problema('Acción no permitida en Ventas.')
-                resultado=gestionar(accion,perfil,datos)
+                resultado=gestionar(accion,perfil,datos,permitir_correccion=True)
                 messages.success(request,resultado['mensaje'])
         except (Problema,ValidationError,ValueError,KeyError,ObjectDoesNotExist) as e:
             if request.POST.get('accion')=='validar_comparacion' and request.session.get('revision_itinerario'):

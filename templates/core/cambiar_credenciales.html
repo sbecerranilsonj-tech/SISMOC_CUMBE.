@@ -60,6 +60,7 @@ dialog.cred-dialog::backdrop{background:rgba(8,20,36,.55);backdrop-filter:blur(3
       <span>Debe tener al menos 12 caracteres, mayúscula, minúscula, número y símbolo. Tu rol y permisos no cambian.</span></div>
     <div class="cred-actions"><a href="{% url 'dashboard' %}">Cancelar</a><button type="submit">Guardar cambios</button></div>
   </form>
+  {% include '_tour_guiado.html' with tour_compacto=True %}
 </dialog>
 <script>
   document.getElementById('credenciales-dialog')?.showModal();

@@ -87,7 +87,7 @@ class ItinerariosCompartidosTests(TestCase):
     def test_otro_archivo_con_mismos_viajes_no_crea_lote_vacio(self):
         with patch('conductores.parser.extraer',return_value=([self.f],[])):
             with transaction.atomic():
-                gestionar('importar_itinerario',self.p,{'nombre':'copia.xlsx','contenido':base64.b64encode(b'otra presentacion').decode()})
+                gestionar('importar_itinerario',self.p,{'nombre':'copia.xlsx','contenido':base64.b64encode(b'PK\x03\x04otra presentacion').decode()})
         self.assertEqual(Salida.objects.count(),1)
         self.assertEqual(Importacion.objects.count(),1)
         self.assertEqual(Operacion.objects.count(),1)
@@ -136,6 +136,15 @@ class ItinerariosCompartidosTests(TestCase):
         self.s.refresh_from_db()
         self.assertEqual(self.s.bus,'BUS1')
         self.assertEqual(Salida.objects.count(),1)
+
+    def test_consulta_get_del_viaje_para_la_guia_no_guarda_datos(self):
+        operacion = Operacion.objects.create(salida=self.s)
+        respuesta = self.client.get('/movil/buses/', {'desde': '2026-08-01', 'hasta': '2026-08-01', 'salida': self.s.pk})
+        self.assertContains(respuesta, 'data-bus-dialog')
+        self.assertContains(respuesta, 'data-distribution-open')
+        self.assertContains(respuesta, 'data-embarcador-abrir')
+        self.assertEqual(Operacion.objects.get(pk=operacion.pk).pasajeros.count(), 0)
+        self.assertEqual(Operacion.objects.count(), 1)
 
     def test_popup_permite_elegir_ficha_excel(self):
         revision=self.subir_cambio()

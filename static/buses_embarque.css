@@ -8,6 +8,12 @@
 .bus-distribution-dialog{width:min(640px,94vw)}.bus-distribution-dialog .bus-distribution-form{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:end;margin:0}.bus-distribution-form>label{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0}.bus-distribution-form label:nth-of-type(3){grid-column:1/-1}.bus-distribution-form input,.bus-distribution-form select{box-sizing:border-box;width:100%;height:46px;min-height:46px;margin:0}.bus-distribution-form>.cd-button{grid-column:1/-1;justify-self:end;min-height:44px;margin:0}.bus-config .cd-form{display:flex;align-items:flex-end;gap:14px}.bus-config .cd-form label{display:flex;flex-direction:column;gap:8px;margin:0}.bus-config .cd-form select,.bus-config .cd-form>.cd-button{box-sizing:border-box;min-height:46px;height:46px;margin:0}
 @media(max-width:550px){.bus-popup-tools>.cd-muted{width:100%;margin-left:0}.bus-distribution-dialog .bus-distribution-form{grid-template-columns:1fr}.bus-distribution-form label:nth-of-type(3),.bus-distribution-form>.cd-button{grid-column:1}.bus-distribution-form>.cd-button{width:100%}.bus-config .cd-form{display:grid;grid-template-columns:1fr}}
 
+#embarcador-dialog [data-embarcador-opciones]:not([hidden]){display:grid;gap:4px;width:100%;box-sizing:border-box;max-height:240px;overflow:auto;margin-top:-4px;padding:6px;border:1px solid var(--border-color,#d8e4e4);border-radius:12px;background:var(--bg-card,#fff);box-shadow:0 10px 24px #103e3512}
+#embarcador-dialog [data-embarcador-opciones] button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;box-sizing:border-box;margin:0;padding:11px 12px;text-align:left;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text-main,#192d33);font:inherit;line-height:1.4;cursor:pointer}
+#embarcador-dialog [data-embarcador-opciones] button:hover,#embarcador-dialog [data-embarcador-opciones] button:focus-visible{background:#d7782618;border-color:#d7782650;outline:none}
+#embarcador-dialog [data-embarcador-opciones] strong{font-size:.9rem;font-weight:700}
+#embarcador-dialog [data-embarcador-opciones] span{font-size:.78rem;color:var(--text-muted,#657184)}
+
 .bus-pendiente{border-left:4px solid #f59e0b}.bus-descanso-rojo{border-left-color:#dc2626;background:#fff5f5}.bus-descanso-rojo>strong,.bus-descanso-rojo p strong{color:#b91c1c}
 
 

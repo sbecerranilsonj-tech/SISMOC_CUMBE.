@@ -603,6 +603,33 @@ class AppTests(TestCase):
         self.user.rol='ADMINISTRATIVO';self.user.save()
         self.assertEqual(self.post('asignar_embarque',{'viaje':op.pk,'perfil':perfil.pk}).status_code,403)
 
+    def test_app_displays_existing_assignments_and_prevents_reassignment(self):
+        op, other = self.trip()
+        self.user.rol = 'BOLETERIA'; self.user.save()
+        op.embarcadores.add(other)
+        data = self.post('inicio').json()['viajes'][0]
+        self.assertEqual(data['conductor_1'], str(op.salida.conductor_uno))
+        self.assertEqual(data['conductor_2'], str(op.salida.conductor_dos))
+        self.assertIn(other.pk, data['responsables_embarque'])
+        self.assertEqual(self.post('asignar', {'viaje': op.pk}).status_code, 409)
+        self.assertEqual(self.post('asignar_embarque', {'viaje': op.pk, 'perfil': self.p.pk}).status_code, 409)
+        op.refresh_from_db()
+        self.assertTrue(op.embarcadores.filter(pk=other.pk).exists())
+        self.client.force_login(self.user)
+        response = self.client.post('/movil/ventas/', {
+            'accion': 'asignar_embarque', 'viaje': op.pk, 'perfil': self.p.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(op.embarcadores.filter(pk=self.p.pk).exists())
+
+    def test_sales_cannot_report_expense_but_assigned_driver_can(self):
+        op, _ = self.trip()
+        report = {'viaje': op.pk, 'tipo': 'COMBUSTIBLE', 'descripcion': 'Gasto de prueba', 'monto': '15'}
+        self.user.rol = 'BOLETERIA'; self.user.save()
+        self.assertEqual(self.post('incidencia', report).status_code, 403)
+        self.assertEqual(Incidencia.objects.count(), 0)
+        self.user.rol = 'CONDUCTOR'; self.user.save()
+        self.assertEqual(self.post('incidencia', report).status_code, 200)
+
     def test_mobile_mark_review_only_from_daily_attendance(self):
         self.user.rol='CONTADORA';self.user.save()
         self.assertEqual(self.post('revisar_marca',{}).status_code,403)

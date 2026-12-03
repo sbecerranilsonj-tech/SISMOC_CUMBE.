@@ -14,6 +14,7 @@ from .forms import ImportarForm, MovimientoForm
 from .models import EstadoCuenta, Movimiento, Revision
 from .parser import extraer
 from .listados import contexto_importador
+from .excel import exportar_control
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +148,11 @@ def control(request):
     estados = EstadoCuenta.objects.filter(estado='VALIDADO')
     filas = Movimiento.objects.filter(estado_cuenta__estado='VALIDADO').select_related('estado_cuenta')
     seleccion = request.GET.get('estado', '')
+    if request.GET.get('exportar') == 'excel':
+        if not seleccion.isdigit():
+            return HttpResponse('Seleccione una cuenta y período para exportar.', status=400)
+        estado = get_object_or_404(estados, pk=int(seleccion))
+        return exportar_control(estado, estado.movimientos.order_by('orden'))
     if seleccion.isdigit():
         filas = filas.filter(estado_cuenta_id=int(seleccion))
     if request.GET.get('q'):

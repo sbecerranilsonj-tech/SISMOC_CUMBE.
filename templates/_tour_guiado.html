@@ -436,6 +436,30 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
             ]
         },
 
+        'buses-embarque': {
+            nombre: 'Buses y embarque', grupo: 'Operación y asistencia', pagina: true,
+            desc: 'Programación, disponibilidad de conductores y consulta de viajes.',
+            pasos: [
+                {q: '.cd-heading', t: 'Buses y embarque', d: 'Desde esta pantalla consultas los viajes programados y el embarque. La guía solo señala controles: no programa viajes, no asigna conductores ni registra pasajeros.'},
+                {q: '[data-programar-abrir]', t: 'Programar viaje', d: 'Abre el formulario para crear una salida manual. Revisa la fecha, la hora, el recorrido, el bus y los conductores antes de guardar; durante la guía no se envía el formulario.'},
+                {q: '[data-conductores-abrir]', t: 'Disponibilidad de conductores', d: 'Consulta si cada conductor cumple el descanso de ocho horas desde su última llegada. Antes de programar una salida, revisa el motivo de quienes figuran como no disponibles.'},
+                {q: '.bus-date-filter', t: 'Buscar viajes por fechas', d: 'Indica Desde y Hasta y pulsa Consultar para ver otro período. «Mes actual» restablece las fechas. Cambiar el filtro solo consulta los viajes existentes.'},
+                {q: '.bus-pendiente', t: 'Programaciones pendientes', d: 'Algunas salidas necesitan comprobar la llegada anterior y el descanso de sus conductores. El aviso explica lo pendiente; «Comprobar conductores» es una acción real y no se pulsa durante la guía.'},
+                {q: '.bus-trip-grid', t: 'Viajes y embarque', d: 'Cada tarjeta muestra fecha, hora, recorrido, bus, conductores, capacidad y pasajes vendidos. Si no hay viajes en las fechas elegidas, se indica aquí. Abrir una tarjeta permite revisar asientos y pasajeros; la guía no modifica datos.'}
+            ]
+        },
+        'ventas-embarque': {
+            nombre: 'Programación y embarque', grupo: 'Operación y asistencia', pagina: true,
+            desc: 'Itinerarios importados, filtros y seguimiento de salidas.',
+            pasos: [
+                {q: '.cd-heading', t: 'Programación y embarque', d: 'Consulta los itinerarios importados y su estado. La guía es de solo lectura: no sube archivos ni valida salidas.'},
+                {q: '.cd-months', t: 'Itinerarios por mes', d: 'Selecciona un mes para consultar sus reportes; «Todos los registros» muestra el conjunto completo.'},
+                {q: '.cd-month-filters', t: 'Buscar salidas', d: 'Filtra por archivo, bus, recorrido o conductor. «Limpiar» restablece la búsqueda sin modificar los itinerarios.'},
+                {q: '.cd-status-tabs', t: 'Estado de las salidas', d: 'Alterna entre todas, pendientes de validar, validadas y anuladas. Comprueba el estado antes de gestionar un viaje.'},
+                {q: '.cd-salidas-scroll', t: 'Detalle del reporte', d: 'La tabla muestra fecha, recorrido, conductores, ventas, capacidad y estado. Si una salida es gestionable, su enlace abre Buses y embarque.'},
+                {q: '[data-upload-directo]', t: 'Subir itinerarios', d: 'Este botón carga un archivo de salidas. Antes de subirlo revisa que corresponda al mes correcto; la guía no abre el selector ni importa archivos.'}
+            ]
+        },
         movil: {
             nombre: 'Aplicativo de trabajadores', grupo: 'Operación y asistencia', pagina: true,
             desc: 'Solicitudes, comisiones, reglas de descanso y cuentas por sede.',
@@ -540,6 +564,8 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
         if (p.indexOf('/conductores/control') === 0) { return 'conductores-control'; }
         if (p.indexOf('/conductores') === 0) { return 'conductores'; }
         if (p.indexOf('/mi-cuenta') === 0) { return 'credenciales'; }
+        if (p.indexOf('/movil/buses') === 0) { return 'buses-embarque'; }
+        if (p.indexOf('/movil/ventas') === 0) { return 'ventas-embarque'; }
         if (p.indexOf('/movil') === 0) { return 'movil'; }
         return 'dashboard';
     }
@@ -644,9 +670,7 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
     }
 
     function abrirCentro() {
-        pintarLista();
-        cerrarModal(bienvenida);
-        abrirModal(centro);
+        iniciar(claveDeVista());
     }
 
     function mostrarBienvenida() {
@@ -768,26 +792,293 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
         }
     }
 
-    function ir(indice) {
+    TOURS.huellero.pasos = TOURS.huellero.pasos.concat([
+        {vista: 'equipo', q: '#cfgIp, [name="ip"]', t: 'Dirección IP del reloj', d: 'Identifica el reloj dentro de la red de la sede. En escritorio se configura la conexión local; en web se consulta la configuración del agente. La guía no cambia la dirección ni realiza una conexión.'},
+        {vista: 'equipo', q: '#cfgPuerto, [name="puerto"]', t: 'Puerto TCP/IP', d: 'Es el puerto de comunicación del reloj. Debe coincidir con el configurado en el dispositivo; no es el puerto de la página web.'},
+        {vista: 'equipo', q: '#cfgNumero, [name="numero_equipo"]', t: 'Número de equipo', d: 'Permite identificar el dispositivo que origina las marcaciones. Revísalo junto con la sede cuando haya varios equipos.'},
+        {vista: 'equipo', q: '[name="clave_comunicacion"]', t: 'Clave de comunicación', d: 'Debe coincidir con la configurada en el reloj. Es un dato de la conexión local, no la contraseña de tu cuenta del sistema. La guía no cambia ni copia este valor.'},
+        {vista: 'equipo', q: '[name="timeout"]', t: 'Tiempo de espera', d: 'Indica cuántos segundos espera la conexión local antes de informar que el equipo no responde.'},
+        {vista: 'equipo', q: '[name="serie"]', t: 'Serie del equipo', d: 'Identifica físicamente el reloj de la sede. Comprueba que corresponde al dispositivo que se quiere consultar.'},
+        {vista: 'equipo', q: '.cfg-auto', t: 'Descarga automática e intervalo', d: 'El interruptor activa la descarga periódica mientras SISMOC está abierto. El intervalo se expresa en minutos. Guardar configuración aplica cambios reales; el recorrido solo muestra los controles.'},
+        {vista: 'equipo', q: '#cfgAgente', t: 'Sede y agente', d: 'Relaciona la sede con su agente local. El agente debe ejecutarse en la PC de esa sede y tener comunicación con el reloj.'},
+        {vista: 'equipo', q: '#cfgApi', t: 'API y credenciales', d: 'La URL señala dónde envía las marcas el agente. El token es administrado por personal autorizado y no se muestra. La guía no copia ni modifica credenciales.'},
+        {vista: 'equipo', q: '.cfg-chips', t: 'Ventanas de refrigerio', d: 'Se muestran las franjas de mañana y tarde configuradas. Las marcas fuera de ventana quedan como observación y no se descuentan automáticamente.'},
+        {vista: 'equipo', q: '#cfgStatus, #cfgStatusLocal', t: 'Estado y prueba de conexión', d: 'El estado muestra el último reporte o descarga del equipo. Probar conexión hace una comprobación real; durante esta guía no se ejecuta.'},
+        {vista: 'manual', q: '#dniSelect-buscar, #dniSelect:not([hidden])', t: 'Elegir colaborador por DNI', d: 'Escribe parte del nombre o del DNI y elige una sugerencia del buscador inteligente. Comprueba la identidad antes de registrar. Esta marca es un respaldo sin validación biométrica; durante la guía el buscador se muestra sin permitir registros.'},
+        {vista: 'manual', q: '#tipoSelect', t: 'Los cuatro eventos reales', d: 'El formulario ofrece Entrada a Laborar, Salida de Laborar, Salida a Refrigerio y Retorno de Refrigerio. No existe aquí un evento genérico de pausa. Elige el evento que realmente ocurrió.'},
+        {vista: 'manual', q: '#origenSelect', t: 'Canal de la marca manual', d: 'El canal identifica el registro web por DNI, sin validación biométrica. No equivale a una huella recibida del reloj.'},
+        {vista: 'manual', t: 'Antes de registrar', d: 'Revisa las marcas existentes para no registrar dos veces el mismo hecho ni invertir entrada, refrigerio y salida. El botón Registrar Marcación sí guarda una marca real fuera del tour; aquí permanece bloqueado.'},
+        {q: '.huellero-fecha', t: 'Historial por fechas', d: 'Desde y Hasta definen el rango. Hoy vuelve al día actual; Este mes prepara el rango mensual. Consultar actualiza la tabla con las marcas recibidas, sin crear nuevas marcaciones.'},
+        {q: '#tablaZkLive', t: 'Comprobar la marca', d: 'Busca el DNI y nombre en la tabla y compara fecha, hora y evento. La sede, el equipo y el ID biométrico permiten rastrear el origen. Si falta una marca, revisa la conexión antes de duplicarla manualmente.'}
+    ]);
+    TOURS.asistencia.pasos = TOURS.asistencia.pasos.concat([
+        {vista: 'trabajador', q: '.worker-review-identity', t: 'Ventana del trabajador', d: 'Revisar marcaciones abre el trabajador del periodo consultado. Comprueba DNI, código, área y sede. Esta copia de consulta usa el primer trabajador disponible y no modifica su ficha.'},
+        {vista: 'trabajador', q: '.worker-review-context', t: 'Periodo y cantidad de marcas', d: 'El rango delimita los días que estás revisando y el contador indica las marcas incluidas. El resumen de personas de hoy y las franjas horarias pertenecen al Dashboard, no a esta ventana.'},
+        {vista: 'trabajador', q: '.worker-review-stats', t: 'Validar no es aprobar', d: 'Validados, Aprobados, Listos para aprobar y Sin registrar distinguen etapas diferentes. Una jornada completa puede estar lista, pero todavía necesita aprobación contable.'},
+        {vista: 'trabajador', q: 'table', t: 'Resultado por jornada', d: 'Cada fila muestra fecha, situación o validación, trabajo, refrigerio y extras al 25 % y 35 %. Un día sin marcas no se convierte automáticamente en falta ni descanso: su situación debe registrarse.'},
+        {vista: 'trabajador', q: '.worker-marks-disclosure', t: 'Marcaciones y clasificación', d: 'El desglose muestra fecha, hora, código, estado original, verificación y evento asignado. Clasifica según lo que ocurrió: el orden de las marcas no determina por sí solo si fueron ingreso, refrigerio o salida. Guardar clasificación valida jornadas; aquí no se guarda.'},
+        {vista: 'jornada', q: '.day-review-identity', t: 'Ver detalle del día', d: 'Ver detalle abre una jornada específica. Comprueba la identidad y la fecha antes de corregir. Los botones de navegación permiten revisar otros días o trabajadores conservando la consulta.'},
+        {vista: 'jornada', q: '.day-review-context', t: 'Fecha, cruce de medianoche y estado', d: 'La cabecera muestra el día de inicio, si continúa al día siguiente y el estado de revisión. Un periodo cerrado se consulta, pero no se modifica.'},
+        {vista: 'jornada', q: '#correcciones-diarias', t: 'Cuadro de marcaciones y cálculo', d: 'Las filas reconstruyen los intervalos a partir de eventos de entrada, salida y refrigerio. El total separa trabajo, refrigerio, jornada base, saldo, extras al 25 %, extras al 35 %, nocturnas y feriado. Revisa las marcas antes de interpretar los totales.'},
+        {vista: 'jornada', q: '#correcciones-diarias tfoot', t: 'Base, saldo y horas extras', d: 'La base corresponde a la regla aplicable al trabajador y a la fecha. El saldo compara lo trabajado con esa base; las columnas HE25 y HE35 muestran los resultados calculados. No confundas tiempo faltante con horas extras ni sumes refrigerio como trabajo efectivo.'},
+        {vista: 'jornada', q: '.day-audit-grid', t: 'Procedencia y resumen de tiempos', d: 'Estos paneles ayudan a contrastar el origen de las marcas, horario o modalidad, trabajo efectivo, refrigerio, tardanza y tiempo pendiente. Una tardanza pendiente o un horario por confirmar requieren revisión, no una suposición.'},
+        {vista: 'jornada', q: '.panel-finalizar-revision', t: 'Observaciones y aprobación', d: 'Registra observaciones para dejar constancia de incidencias y aprueba solo después de revisar marcas, situación y cálculo. Las correcciones, restauraciones y aprobaciones son operaciones reales: la guía no las ejecuta.'}
+    ]);
+    TOURS.personal.pasos = TOURS.personal.pasos.concat([
+        {vista: 'horarios', t: 'Programar horarios', d: 'La programación guardada relaciona trabajadores con turnos y rangos de fechas. Consultar trabajador busca por nombre, DNI o código. Asignar horario, Registrar horario y Horarios disponibles cumplen funciones distintas.'},
+        {vista: 'asignar', q: '[name="trabajador"]', t: 'Trabajador de la programación', d: 'La asignación de este formulario es individual: selecciona la ficha de la persona. No es una asignación masiva por sede.'},
+        {vista: 'asignar', q: '.schedule-two', t: 'Vigencia del horario', d: 'Desde y Hasta delimitan el rango al que se aplicará el turno. Para rotar horarios se guarda un rango por cada horario; revisa las fechas antes de confirmar.'},
+        {vista: 'asignar', q: '.schedule-days', t: 'Días a programar', d: 'Elige los días de la semana dentro del rango. Las fechas y los días seleccionados trabajan juntos: no se asignan automáticamente todos los días del calendario.'},
+        {vista: 'asignar', q: '[name="turno"]', t: 'Turno y confirmación', d: 'El turno define entrada y salida. Un horario nocturno agrupa las marcas hasta la mañana siguiente en la fecha de inicio. La programación puede reagrupar jornadas importadas y exigir nueva validación; los periodos cerrados no se modifican.'},
+        {vista: 'registrarHorario', t: 'Registrar un horario nuevo', d: 'Este formulario crea un turno en el catálogo, no lo asigna por sí solo al trabajador. Revisa los campos de entrada, salida, refrigerio y puntualidad que ofrece el formulario; después se utiliza Asignar horario.'},
+        {vista: 'registrarHorario', q: '[name$="nombre"]', t: 'Nombre del turno', d: 'Usa un nombre que permita distinguir el horario al asignarlo. Es el nombre del turno, no el nombre de un trabajador.'},
+        {vista: 'registrarHorario', q: '[name$="hora_entrada"]', t: 'Hora de entrada', d: 'Define el inicio del turno. La entrada y la salida deben ser distintas; comprueba si el turno termina el mismo día o al día siguiente.'},
+        {vista: 'registrarHorario', q: '[name$="hora_salida"]', t: 'Hora de salida', d: 'Define el fin del turno. Cuando es anterior a la hora de entrada se trata de un turno que cruza medianoche.'},
+        {vista: 'registrarHorario', q: '[name$="evaluar_tardanzas"]', t: 'Evaluar tardanzas', d: 'Activa la evaluación de puntualidad para este horario. Si está desactivada, el horario puede servir para agrupar marcas sin evaluar tardanza.'},
+        {vista: 'registrarHorario', q: '[name$="tolerancia_minutos"]', t: 'Tolerancia en minutos', d: 'Indica la tolerancia de puntualidad del turno. El formulario no admite más de 120 minutos. No es una cantidad de horas extras.'},
+        {vista: 'registrarHorario', q: '[name$="hora_inicio_refrigerio"]', t: 'Inicio y fin del refrigerio', d: 'Completa ambas horas de refrigerio o deja ambas vacías. Deben quedar dentro del turno y en orden: primero inicio y después fin.'},
+        {vista: 'jornadas', q: '.schedule-editor', t: 'Reglas de jornada', d: 'Configura el alcance y la vigencia de la regla: trabajador, área o regla general según los campos disponibles. La base diaria, la del sábado y el refrigerio se expresan en minutos. No son las horas del reloj de entrada y salida.'},
+        {vista: 'jornadas', q: '[name$="area"]', t: 'Alcance: área o trabajador', d: 'Selecciona un área o una excepción individual, no ambos. Sin área se puede definir una regla general; verifica el alcance antes de cambiar la base de cálculo.'},
+        {vista: 'jornadas', q: '[name$="desde"]', t: 'Vigencia de la regla', d: 'Vigente desde determina a partir de qué fecha aplica. Hasta es opcional; si se informa, debe ser igual o posterior al inicio.'},
+        {vista: 'jornadas', q: '[name$="minutos_diarios"]', t: 'Base de lunes a viernes', d: 'Es la jornada base en minutos para esos días, no una hora de entrada. Por ejemplo, 480 minutos equivalen a ocho horas.'},
+        {vista: 'jornadas', q: '[name$="minutos_sabado"]', t: 'Base del sábado', d: 'Permite definir una base distinta para el sábado. Comprueba esta regla cuando el cálculo de ese día difiere del de lunes a viernes.'},
+        {vista: 'jornadas', q: '[name$="minutos_refrigerio"]', t: 'Refrigerio de la regla', d: 'Define los minutos de refrigerio de la regla. No reemplaza las horas concretas de salida y retorno registradas por el trabajador.'},
+        {vista: 'jornadas', q: '[name$="exento_marcacion"]', t: 'Exonerar obligación de marcar', d: 'Solo se permite para una persona concreta: selecciona el trabajador. No debe utilizarse como exoneración general para toda un área.'},
+        {vista: 'jornadas', q: '[name$="motivo"]', t: 'Motivo del cambio', d: 'Describe por qué se establece esta regla o excepción para facilitar su revisión posterior. Guardar regla tiene efectos reales fuera de la guía.'},
+        {vista: 'jornadas', q: '.schedule-list', t: 'Consultar reglas registradas', d: 'La tabla resume alcance, fechas de vigencia, jornada de lunes a viernes, sábado, refrigerio y motivo. Revisa si la regla exonera de marcar y confirma a quién afecta antes de guardar otra.'},
+        {vista: 'especiales', q: '.schedule-editor', t: 'Días especiales', d: 'Registra la fecha, nombre y tipo de día que muestra el formulario. Es una excepción de calendario, diferente de crear un turno. Revisa las fechas ya registradas para no duplicar el tratamiento.'},
+        {vista: 'especiales', q: '[name$="fecha"]', t: 'Fecha del día especial', d: 'Selecciona la fecha concreta que recibirá el tratamiento especial. No es un rango de asignación de turnos.'},
+        {vista: 'especiales', q: '[name$="nombre"]', t: 'Nombre o motivo del día', d: 'Describe la fecha especial para reconocerla en el calendario y en las consultas de asistencia.'},
+        {vista: 'especiales', q: '[name$="tipo"]', t: 'Tipo de día especial', d: 'Elige una de las opciones reales del selector según el tratamiento que corresponde. Un día especial no confirma por sí solo que un trabajador haya laborado.'},
+        {vista: 'especiales', q: '.schedule-list', t: 'Feriados nacionales', d: 'La lista del año permite contrastar fecha y motivo con los feriados nacionales. No demuestra que una persona trabajó: esa situación se verifica en Asistencia. En esta vista de aprendizaje no se guarda ninguna regla.'}
+    ]);
+    TOURS['excel-zk'].pasos = TOURS['excel-zk'].pasos.concat([
+        {q: '.import-months', t: 'Meses de las marcaciones importadas', d: 'Los meses agrupan las marcas ya cargadas. Pulsar un mes filtra los códigos y archivos; Todos los registros elimina ese filtro. No es una elección manual del mes antes de subir el Excel ni cambia las fechas originales.'},
+        {q: '[name="grupo_carga"]', t: 'Archivo dentro del mes', d: 'El selector distingue cargas por número, nombre del archivo y fecha de subida. La fecha de subida no es necesariamente la fecha de las marcaciones. Combina este filtro con mes, sede, código y nombre.'},
+        {q: '#btn-abrir-envio-modal', t: 'Periodo para pasar a Asistencia', d: 'El envío requiere identidades vinculadas y un periodo seleccionado. Antes de confirmar revisa el grupo y las fechas del resumen. El tour no importa archivos, no crea trabajadores y no envía marcas.'},
+        {t: 'Formato, duplicados y errores', d: 'Este importador interpreta el formato de ZKTeco; no ofrece aquí un asistente de mapeo manual de columnas. Revisa el resultado de la carga para distinguir marcas nuevas, duplicadas y errores. No inventes fechas para corregir una fila: contrástala con el archivo original.'}
+    ]);
+    TOURS['conductores-control'].pasos = TOURS['conductores-control'].pasos.concat([
+        {vista: 'viajes', q: '.cd-trip-detail-table', t: 'Abrir la información de un viaje', d: 'Al abrir un día del calendario y elegir un viaje se consulta su detalle. Esta copia muestra el primer viaje disponible: recorrido, conductores, bus, inicio, llegada y reporte de origen.'},
+        {vista: 'viajes', q: '.cd-trip-detail-table tr:nth-child(1)', t: 'Recorrido: origen y destino', d: 'La ruta describe de dónde sale y a dónde llega el bus. Estos viajes provienen de reportes importados y confirmados; esta pantalla no ofrece un formulario Nuevo viaje con Inicio y Fin.'},
+        {vista: 'viajes', q: '.cd-trip-detail-table tr:nth-child(5)', t: 'Inicio registrado por la app', d: 'Es la fecha y hora comunicada por la app para el inicio. No registrado significa que falta ese reporte; no debe confundirse con la hora programada de salida del itinerario.'},
+        {vista: 'viajes', q: '.cd-trip-detail-table tr:nth-child(6)', t: 'Llegada registrada por la app', d: 'Es la fecha y hora de llegada comunicada por la app. Estas horas son informativas: no validan por sí solas el trayecto ni el pago. La guía no registra un inicio ni una llegada.'},
+        {vista: 'viajes', q: '.cd-trip-detail-table tr:nth-child(7)', t: 'Reporte de origen', d: 'El enlace permite rastrear el archivo y la fila de donde procede la salida. Úsalo fuera del recorrido para contrastar fecha, hora, ruta, bus y conductores con el itinerario.'},
+        {t: 'Confirmación, cancelación y vueltas', d: 'Las salidas con cero ventas necesitan una decisión: confirmar que salieron o marcarlas como canceladas. Las canceladas conservan su asignación, pero no suman trayectos, vueltas ni pago. No existe aquí un botón genérico Finalizar viaje: la llegada de la app y la validación de la salida son conceptos diferentes.'}
+    ]);
+    TOURS['buses-embarque'].pasos = TOURS['buses-embarque'].pasos.concat([
+        {vista: 'bus', q: '.bus-popup-header', t: 'Detalle del viaje', d: 'Al abrir una tarjeta, esta ventana muestra fecha, hora, bus y recorrido de una salida real. La guía consulta el viaje seleccionado o el primero disponible sin modificarlo.'},
+        {vista: 'bus', q: '[data-distribution-open]', t: 'Distribución del bus', d: 'Configura la capacidad y la numeración de los asientos por piso. Si aparece un punto naranja, la distribución aún está por confirmar; revísala antes de subir pasajeros.'},
+        {vista: 'bus', q: '[data-embarcador-abrir]', t: 'Responsable de embarque', d: 'Permite asignar al encargado del embarque a este viaje. Busca a la persona y confirma su identidad antes de guardar; la guía no realiza asignaciones.'},
+        {vista: 'bus', q: '[data-pasajeros-select]', t: 'Subir pasajeros', d: 'Carga el manifiesto de pasajeros desde Excel. «Plantilla Excel» ofrece el formato esperado. Contrasta los asientos y nombres antes de realizar una carga real.'},
+        {vista: 'bus', q: '.bus-seat-legend', t: 'Estados de los asientos', d: 'La leyenda distingue asientos libres, por embarcar, embarcados y desembarcados. El contador indica cuántos pasajeros están registrados en el viaje.'},
+        {vista: 'bus', q: '.bus-floors', t: 'Asientos y pasajeros', d: 'Aquí aparecen los pisos y sus asientos cuando la capacidad está configurada. Cada asiento ocupado abre el pasajero y sus puntos de embarque y desembarque. Si todavía no hay distribución, se muestra un aviso; esta copia no guarda cambios.'}
+    ]);
+
+    // Las ventanas del recorrido son copias de consulta: nunca ejecutan formularios.
+    var vistasTour = {
+        equipo: { local: '#modalConfigHuellero .cfg-huellero, #modalConfigHuelleroLocal .cfg-huellero' },
+        manual: { local: '#modalMarcacion .custom-modal-box' },
+        trabajador: { enlace: { q: 'a', has: 'Revisar marcaciones' }, raiz: '#revision-trabajador-dialog' },
+        jornada: { padre: 'trabajador', enlace: { q: 'a', has: 'Ver detalle' }, raiz: '#detalle-jornada' },
+        horarios: { enlace: { q: '[data-rule-popup]', has: 'Programar horarios' }, raiz: 'main' },
+        asignar: { padre: 'horarios', local: '#asignar-horario-dialog' },
+        registrarHorario: { padre: 'horarios', local: '#registrar-horario-dialog' },
+        jornadas: { enlace: { q: '[data-rule-popup]', has: 'Jornadas' }, raiz: 'main' },
+        especiales: { enlace: { q: '[data-rule-popup]', has: 'Días especiales' }, raiz: 'main' },
+        viajes: { plantilla: 'template[id^="cell-"]', raiz: '.cd-trip-popup' },
+        bus: { enlace: { q: '.bus-trip-card input[name="salida"]' }, parametro: 'salida', raiz: '[data-bus-dialog]' }
+    };
+    var documentosTour = {};
+    var ventanaTour = null;
+    var vistaTourActual = null;
+    var secuenciaTour = 0;
+
+    function encontrarEn(raiz, paso) {
+        return Array.prototype.find.call(raiz.querySelectorAll(paso.q), function (el) {
+            return !paso.has || norm(el.textContent).indexOf(norm(paso.has)) >= 0;
+        });
+    }
+
+    async function cargarVistaTour(clave) {
+        if (documentosTour[clave]) { return documentosTour[clave]; }
+        var def = vistasTour[clave];
+        var base = def.padre ? await cargarVistaTour(def.padre) : document;
+        var resultado;
+        if (def.enlace) {
+            var seleccionado = def.parametro ? new URLSearchParams(window.location.search).get(def.parametro) : null;
+            var enlace = seleccionado && Array.prototype.find.call(base.querySelectorAll(def.enlace.q), function (el) {
+                return el.value === seleccionado;
+            }) || encontrarEn(base, def.enlace);
+            if (!enlace) { throw new Error('No hay registros o permisos para abrir esta ventana.'); }
+            var url = def.parametro ? new URL(window.location.href) : new URL(enlace.getAttribute('href'), window.location.href);
+            if (def.parametro) { url.searchParams.set(def.parametro, enlace.value); }
+            if (url.origin !== window.location.origin) { throw new Error('Consulta fuera del sistema bloqueada.'); }
+            var control = new AbortController();
+            var reloj = window.setTimeout(function () { control.abort(); }, 10000);
+            try {
+                var respuesta = await fetch(url.href, { method: 'GET', credentials: 'same-origin', signal: control.signal });
+                if (!respuesta.ok) { throw new Error('No se pudo consultar la ventana.'); }
+                var pagina = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+                resultado = pagina.querySelector(def.raiz);
+            } finally {
+                window.clearTimeout(reloj);
+            }
+        } else if (def.plantilla) {
+            Array.prototype.some.call(base.querySelectorAll(def.plantilla), function (plantilla) {
+                resultado = plantilla.content.querySelector(def.raiz);
+                return !!resultado;
+            });
+        } else {
+            resultado = base.querySelector(def.local);
+        }
+        if (!resultado) { throw new Error('No hay datos disponibles para mostrar esta ventana.'); }
+        documentosTour[clave] = resultado;
+        return resultado;
+    }
+
+    function quitarVentanaTour() {
+        if (!ventanaTour) { return; }
+        // La capa debe salir del diálogo antes de retirarlo.
+        document.body.appendChild(capa);
+        ventanaTour.remove();
+        ventanaTour = null;
+        vistaTourActual = null;
+    }
+
+    async function mostrarVistaTour(clave, secuencia) {
+        if (vistaTourActual === clave) { return; }
+        var original = await cargarVistaTour(clave);
+        if (!estado.activo || secuencia !== secuenciaTour) { return; }
+        quitarVentanaTour();
+        var copia = original.cloneNode(true);
+        var esDialogo = original.tagName === 'DIALOG';
+        var esPagina = ['horarios', 'jornadas', 'especiales'].indexOf(clave) >= 0;
+        if (esDialogo) {
+            ventanaTour = copia;
+            ventanaTour.removeAttribute('open');
+        } else {
+            ventanaTour = document.createElement('dialog');
+            if (esPagina) {
+                copia.querySelectorAll('.schedule-back, .schedule-brand').forEach(function (el) { el.hidden = true; });
+                ventanaTour.className = 'rules-popup';
+                var cabecera = document.createElement('header');
+                var encabezado = document.createElement('h2');
+                encabezado.textContent = {horarios: 'Programar horarios', jornadas: 'Jornadas', especiales: 'Días especiales'}[clave];
+                cabecera.appendChild(encabezado);
+                ventanaTour.appendChild(cabecera);
+                var pagina = document.createElement('div');
+                pagina.className = 'schedule-page schedule-embedded';
+                pagina.style.cssText = 'height:calc(100% - 70px);overflow:auto';
+                pagina.appendChild(copia);
+                ventanaTour.appendChild(pagina);
+            } else if (clave === 'jornada') {
+                ventanaTour.className = 'detalle-jornada-dialog';
+                ventanaTour.appendChild(copia);
+            } else {
+                // Conservar también la etiqueta: dialog.cfg-huellero recibe reglas de tema
+                // diferentes de div.cfg-huellero y cambia el formato original.
+                var medidor = document.createElement('div');
+                medidor.className = 'custom-modal-backdrop';
+                medidor.style.cssText = 'display:flex;position:fixed;inset:0;visibility:hidden;pointer-events:none';
+                medidor.appendChild(copia);
+                document.body.appendChild(medidor);
+                var anchoOriginal = copia.getBoundingClientRect().width;
+                medidor.remove();
+                ventanaTour.className = 'tour-consulta-host';
+                ventanaTour.style.width = anchoOriginal + 'px';
+                ventanaTour.style.maxWidth = 'calc(100vw - 24px)';
+                ['padding', 'border'].forEach(function (propiedad) {
+                    ventanaTour.style.setProperty(propiedad, '0', 'important');
+                });
+                ventanaTour.style.setProperty('background', 'transparent', 'important');
+                ventanaTour.style.setProperty('box-shadow', 'none', 'important');
+                copia.style.width = '100%';
+                ventanaTour.appendChild(copia);
+            }
+        }
+        ventanaTour.classList.add('tour-consulta');
+        ventanaTour.removeAttribute('id');
+        ventanaTour.setAttribute('aria-label', 'Vista de aprendizaje, sin guardar cambios');
+        ventanaTour.style.maxHeight = 'calc(100dvh - 24px)';
+        if (!esPagina) { ventanaTour.style.overflow = 'auto'; }
+        var estilosVista = {
+            horarios: "{% static 'horarios.css' %}", asignar: "{% static 'horarios.css' %}",
+            registrarHorario: "{% static 'horarios.css' %}", jornadas: "{% static 'horarios.css' %}",
+            especiales: "{% static 'horarios.css' %}",
+            trabajador: "{% static 'revision_trabajador.css' %}",
+            jornada: "{% static 'detalle_jornada.css' %}"
+        };
+        if (estilosVista[clave]) {
+            var hoja = document.createElement('link');
+            hoja.rel = 'stylesheet';
+            hoja.href = estilosVista[clave];
+            ventanaTour.appendChild(hoja);
+        }
+        copia.setAttribute('data-tour-contenido', '');
+        if (['asignar', 'registrarHorario'].indexOf(clave) >= 0) {
+            ventanaTour.classList.add('schedule-page');
+        }
+        ventanaTour.querySelectorAll('script, iframe, object, embed, input[type="hidden"]').forEach(function (el) { el.remove(); });
+        [ventanaTour].concat(Array.prototype.slice.call(ventanaTour.querySelectorAll('*'))).forEach(function (el) {
+            Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+                if (/^on/i.test(attr.name) || attr.name === 'autofocus') { el.removeAttribute(attr.name); }
+            });
+            if (el.matches('a')) { el.removeAttribute('href'); }
+            if (el.matches('form')) { el.removeAttribute('action'); }
+        });
+        // inert bloquea la interacción sin alterar colores, tamaños ni estados de los controles.
+        Array.prototype.forEach.call(ventanaTour.children, function (el) { el.inert = true; });
+        ventanaTour.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+        ventanaTour.addEventListener('cancel', function (e) { e.preventDefault(); salir(); });
+        document.body.appendChild(ventanaTour);
+        ventanaTour.showModal();
+        ventanaTour.scrollTop = 0;
+        vistaTourActual = clave;
+        moverCapa();
+    }
+
+    async function ir(indice) {
         if (!estado.activo) { return; }
         if (indice < 0) { indice = 0; }
         if (indice >= estado.pasos.length) { terminar('completado'); return; }
         estado.i = indice;
         var paso = estado.pasos[indice];
+        var secuencia = ++secuenciaTour;
+        var falloVista = '';
+        if (paso.vista) {
+            texto.textContent = 'Abriendo ventana de consulta…';
+            try {
+                await mostrarVistaTour(paso.vista, secuencia);
+            } catch (error) {
+                falloVista = ' No se pudo mostrar la ventana: faltan registros, permisos o conexión. Puedes continuar sin modificar datos.';
+                if (secuencia === secuenciaTour) { quitarVentanaTour(); }
+            }
+            if (!estado.activo || secuencia !== secuenciaTour) { return; }
+        } else {
+            quitarVentanaTour();
+            moverCapa();
+        }
 
         badge.textContent = 'Guía · ' + TOURS[estado.clave].nombre;
         pasoTexto.textContent = 'Paso ' + (indice + 1) + ' de ' + estado.pasos.length;
         titulo.textContent = paso.t;
-        texto.textContent = paso.d;
+        texto.textContent = paso.d + falloVista;
         barra.style.width = (((indice + 1) / estado.pasos.length) * 100) + '%';
         btnAnterior.disabled = indice === 0;
         btnSiguiente.textContent = indice === estado.pasos.length - 1 ? 'Finalizar' : 'Siguiente';
         tip.hidden = false;
 
-        var objetivo = paso.q ? buscar(paso) : null;
+        var objetivo = paso.vista && ventanaTour
+            ? (paso.q ? encontrarEn(ventanaTour, paso) : ventanaTour.querySelector('header, .cfg-head, h2, h3, h4'))
+            : (paso.vista ? null : (paso.q ? buscar(paso) : null));
         estado.objetivo = objetivo;
 
         if (objetivo) {
+            if (paso.vista) {
+                var desplegable = objetivo.closest('details');
+                if (desplegable) { desplegable.open = true; }
+            }
             capa.classList.remove('sin-objetivo');
             spot.hidden = false;
             asegurarVisible(objetivo);
@@ -815,7 +1106,7 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
     }
 
     function moverCapa() {
-        var dialogo = document.querySelector('dialog[open]');
+        var dialogo = ventanaTour || document.querySelector('dialog[open]');
         var host = dialogo || document.body;
         if (capa.parentNode !== host) { host.appendChild(capa); }
         if (toast && toast.parentNode !== host) { host.appendChild(toast); }
@@ -828,7 +1119,19 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
         cerrarModal(centro);
         marcar('bienvenida', 'vista');
 
-        var pasos = def.pasos.filter(function (paso) { return !paso.q || buscar(paso); });
+        documentosTour = {};
+        var pasos = def.pasos.filter(function (paso) {
+            if (paso.vista) {
+                var vista = vistasTour[paso.vista];
+                if (vista.parametro && !document.querySelector(vista.enlace.q)) { return false; }
+                if (vista.local && !vista.padre) {
+                    var origen = document.querySelector(vista.local);
+                    return !!origen && (!paso.q || !!origen.querySelector(paso.q));
+                }
+                return true;
+            }
+            return !paso.q || buscar(paso);
+        });
         if (!pasos.length) {
             avisar('No hay elementos visibles de este módulo en esta pantalla.');
             return;
@@ -843,6 +1146,8 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
     }
 
     function cerrarCapa() {
+        ++secuenciaTour;
+        quitarVentanaTour();
         capa.hidden = true;
         spot.hidden = true;
         tip.hidden = true;
@@ -905,29 +1210,8 @@ html.tour-sin-scroll,html.tour-sin-scroll body{overflow:hidden}
 
     /* ------------------------------ Ayudas «?» ------------------------------ */
     function inyectarAyudas() {
-        if (document.body && document.body.classList.contains('cred-body')) { return; }
-        var activa = document.querySelector('.view-section.active');
-        var ambito = activa || document.querySelector('.main-wrapper') || document.body;
-        var titulos = ambito.querySelectorAll('h3.panel-title-text, .cd-section-heading h2, .personal-heading h1, .cd-heading h1, .today-heading h3');
-        var puestos = 0;
-        Array.prototype.forEach.call(titulos, function (encabezado) {
-            if (puestos >= 2) { return; }
-            if (!encabezado || encabezado.closest('dialog')) { return; }
-            if (encabezado.querySelector('.tour-hint')) { return; }
-            if (!norm(encabezado.textContent)) { return; }
-            var boton = document.createElement('button');
-            boton.type = 'button';
-            boton.className = 'tour-hint';
-            boton.textContent = '?';
-            boton.title = 'Abrir la guía de esta sección';
-            boton.setAttribute('aria-label', 'Abrir la guía de esta sección');
-            boton.addEventListener('click', function (evento) {
-                evento.preventDefault();
-                evento.stopPropagation();
-                iniciar(claveDeVista());
-            });
-            encabezado.appendChild(boton);
-            puestos += 1;
+        document.querySelectorAll('.tour-hint').forEach(function (boton) {
+            boton.remove();
         });
     }
 

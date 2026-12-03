@@ -44,6 +44,11 @@ String accountingHours(dynamic value) {
   return number.toStringAsFixed(2).replaceAll('.', ',');
 }
 
+bool viajePendienteInicio(Map viaje, String hoy) =>
+    '${viaje['fecha']}'.compareTo(hoy) >= 0 &&
+    !['FINALIZADO', 'CANCELADO', 'NO_PRESENTADO']
+        .contains('${viaje['estado']}');
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   ErrorWidget.builder = (details) =>
@@ -1440,9 +1445,7 @@ class _ShellState extends State<Shell> {
         if (bDate == today && aDate != today) return 1;
         return aDate.compareTo(bDate);
       });
-    final pendientes = assigned.where((v) =>
-        !['FINALIZADO', 'CANCELADO', 'NO_PRESENTADO']
-            .contains('${v['estado']}')).toList();
+    final pendientes = assigned.where((v) => viajePendienteInicio(v, today)).toList();
     final todayAssigned = pendientes;
     final hoyPendientes =
         pendientes.where((v) => '${v['fecha']}' == today).length;
@@ -2616,6 +2619,8 @@ class _ShellState extends State<Shell> {
 
             Text('${v['bus']} · ${routeStatus(v)}'),
             Text('${v['conductor_1']}\n${v['conductor_2']}'),
+            Text('Responsable de embarque: '
+                '${((v['responsables_embarque_nombres'] ?? []) as List).isEmpty ? 'Sin asignar' : (v['responsables_embarque_nombres'] as List).join(', ')}'),
 
             Text('Pasajeros reportados: ${v['pasajeros'] ?? 'No informado'}'),
 
@@ -2679,7 +2684,7 @@ class _ShellState extends State<Shell> {
 
               ),
 
-            if (!driver || routeIsToday(v))
+            if (!sales && driver && routeIsToday(v))
               button(
                 'Reportar incidencia o gasto',
                 () => incident(v),
@@ -2687,9 +2692,12 @@ class _ShellState extends State<Shell> {
               ),
             if (sales) ...[
 
-              button('Asignar conductores', () => assign(v)),
+              if ((v['conductor_1'] ?? '').toString().isEmpty &&
+                  (v['conductor_2'] ?? '').toString().isEmpty)
+                button('Asignar conductores', () => assign(v)),
 
-              if (v['estado'] == 'PROGRAMADO' || v['estado'] == 'EN_CURSO')
+              if (((v['responsables_embarque'] ?? []) as List).isEmpty &&
+                  (v['estado'] == 'PROGRAMADO' || v['estado'] == 'EN_CURSO'))
 
                 button(
 

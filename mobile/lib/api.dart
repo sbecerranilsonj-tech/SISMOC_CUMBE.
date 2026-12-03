@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -14,17 +15,41 @@ class ApiError implements Exception {
   String toString() => message;
 }
 
+bool servidorPermitido(Uri uri, {bool desarrollo = false}) {
+  if (uri.scheme == 'https') return true;
+  if (uri.scheme != 'http') return false;
+  if (desarrollo) return true;
+  final ip = InternetAddress.tryParse(uri.host);
+  if (ip == null || ip.type != InternetAddressType.IPv4 || uri.userInfo.isNotEmpty) {
+    return false;
+  }
+  final bytes = ip.rawAddress;
+  return bytes[0] == 10 ||
+      (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+      (bytes[0] == 192 && bytes[1] == 168);
+}
+
 class SismocApi {
   final storage = const FlutterSecureStorage();
-  String base = 'http://192.168.18.75:8000';
+  String base = 'http://192.168.18.131:8000';
   String token = '';
   String device = '';
   String workerCode = '';
   Map<String, dynamic> data = {};
   List<Map<String, dynamic>> pending = [];
   Future<void> restore() async {
-    base = await storage.read(key: 'base') ?? base;
-    workerCode = await storage.read(key: 'worker_code_$base') ?? '';
+    const anterior = 'http://192.168.18.75:8000';
+    final guardado = await storage.read(key: 'base');
+    if (guardado != null && guardado != anterior) {
+      base = guardado;
+    } else if (guardado == anterior) {
+      await storage.write(key: 'base', value: base);
+    }
+    workerCode = await storage.read(key: 'worker_code_$base') ??
+        (guardado == anterior
+            ? await storage.read(key: 'worker_code_$anterior')
+            : null) ??
+        '';
     token = await storage.read(key: 'token') ?? '';
     device = await storage.read(key: 'device') ?? const Uuid().v4();
     await storage.write(key: 'device', value: device);
@@ -42,10 +67,8 @@ class SismocApi {
     Map<String, dynamic> body,
   ) async {
     final uri = Uri.parse('$base/movil/api/$action/');
-    if (uri.scheme != 'https' && !kReleaseMode) {
-      // HTTP únicamente en compilaciones de desarrollo, para la laptop local.
-    } else if (uri.scheme != 'https') {
-      throw ApiError('El servidor de producción debe usar HTTPS.', 400);
+    if (!servidorPermitido(uri, desarrollo: !kReleaseMode)) {
+      throw ApiError('Use HTTPS o la dirección IP privada de su servidor Wi-Fi.', 400);
     }
     http.Response response;
     try {
