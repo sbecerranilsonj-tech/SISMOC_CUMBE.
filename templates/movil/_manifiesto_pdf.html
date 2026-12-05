@@ -1,0 +1,25 @@
+<section class="bus-manifiesto" aria-label="Manifiesto PDF">
+  <form method="post" enctype="multipart/form-data" class="cd-form" data-manifiesto-form data-confirmada="{% if config_bus.confirmada %}true{% else %}false{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="pasajeros_pdf" data-manifiesto-accion>
+    <input type="hidden" name="salida" value="{{ salida_bus.pk }}">
+    <input type="hidden" name="desde" value="{{ desde|date:'Y-m-d' }}">
+    <input type="hidden" name="hasta" value="{{ hasta|date:'Y-m-d' }}">
+    <label>Manifiesto PDF
+      <input type="file" name="archivo" accept=".pdf,application/pdf" required data-manifiesto-archivo>
+    </label>
+    <button type="button" class="cd-button cd-secondary" data-manifiesto-revisar>Revisar manifiesto</button>
+    <p class="cd-muted" role="status" aria-live="polite" data-manifiesto-estado>Primero compara el PDF con la fecha, ruta, placa y conductores de este viaje.</p>
+    <div data-manifiesto-previa hidden>
+      <p data-manifiesto-resumen></p>
+      <p class="cd-muted" data-manifiesto-vacios></p>
+      <div class="bus-manifiesto-pisos" data-manifiesto-pisos>
+        <p>El PDF no identifica los pisos. Confirma la cantidad de asientos de cada piso (numeración continua).</p>
+        <label>Asientos piso 1<input type="number" min="1" max="100" name="piso1" value="{{ config_bus.piso1 }}" data-piso1></label>
+        <label>Asientos piso 2<input type="number" min="0" max="100" name="piso2" value="{{ config_bus.piso2 }}" data-piso2></label>
+      </div>
+      <div class="cd-scroll"><table class="cd-table"><thead><tr><th>Asiento</th><th>Pasajero</th><th>Documento</th><th>Boleto</th><th>Observación</th></tr></thead><tbody data-manifiesto-filas></tbody></table></div>
+      <button type="submit" class="cd-button">Confirmar y guardar pasajeros</button>
+    </div>
+  </form>
+</section>

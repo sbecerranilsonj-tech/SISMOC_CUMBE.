@@ -69,6 +69,10 @@ def importar_pasajeros_excel(operacion_id,archivo,actor):
     exigir(op.estado=='PROGRAMADO' and not op.salida.anulado and op.salida.estado_operativo!='CANCELADO','Solo se carga el manifiesto antes de iniciar el viaje.')
     exigir(op.distribucion_asientos.get('confirmada'),'Confirme la distribución del bus antes de cargar pasajeros.')
     permitidos=asientos_distribucion(op.distribucion_asientos)
+    return guardar_filas(op, filas, permitidos, actor, archivo.name, 'excel_pasajeros')
+
+
+def guardar_filas(op, filas, permitidos, actor, nombre_archivo, accion):
     refs=set();ocupados=set();nuevos=actualizados=0
     for f in filas:
         if f['piso'] is None:
@@ -90,5 +94,5 @@ def importar_pasajeros_excel(operacion_id,archivo,actor):
         else:
             pasajero=Pasajero(operacion=op,referencia=ref,**datos);pasajero.full_clean();pasajero.save();nuevos+=1
     aviso_operacion(op,'Manifiesto de pasajeros actualizado. Revise embarques y desembarques.')
-    Auditoria.objects.create(actor=actor,accion='excel_pasajeros',detalle={'viaje':op.pk,'archivo':archivo.name,'nuevos':nuevos,'actualizados':actualizados})
+    Auditoria.objects.create(actor=actor,accion=accion,detalle={'viaje':op.pk,'archivo':nombre_archivo,'nuevos':nuevos,'actualizados':actualizados})
     return nuevos,actualizados

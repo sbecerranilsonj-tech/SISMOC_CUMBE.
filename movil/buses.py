@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError,ObjectDoesNotExist
 from django.db import transaction
-from django.http import HttpResponse,HttpResponseForbidden
+from django.http import HttpResponse,HttpResponseForbidden,JsonResponse
 from django.shortcuts import redirect,render
 from django.utils import timezone
 from core.validaciones import rango_fechas_valido
@@ -34,7 +34,30 @@ def buses(request):
         hasta=(desde.replace(year=desde.year+1,month=1)
                if desde.month==12 else desde.replace(month=desde.month+1))-timedelta(days=1)
     if request.method=='POST':
+        from core.permissions import solo_consulta
+        if solo_consulta(request.user):return HttpResponseForbidden('Esta cuenta es de solo consulta.')
         seleccion=request.POST.get('salida','')
+        if request.POST.get('accion') == 'pasajeros_pdf_previa':
+            try:
+                from .manifiesto_pdf import leer_manifiesto_pdf,comparar_manifiesto
+                archivo=request.FILES.get('archivo')
+                exigir(archivo,'Seleccione el manifiesto PDF.')
+                salida=Salida.objects.select_related('conductor_uno','conductor_dos').get(
+                    pk=seleccion,importacion__estado='VALIDADO',anulado=False)
+                exigir(salida.estado_operativo!='CANCELADO','El viaje está cancelado.')
+                manifiesto=leer_manifiesto_pdf(archivo)
+                comparar_manifiesto(manifiesto,salida)
+                respuesta=JsonResponse({'capacidad':manifiesto['capacidad'],
+                    'ocupados':manifiesto['ocupados'],'vacios':manifiesto['vacios'],
+                    'advertencias':manifiesto['advertencias'],
+                    'pasajeros':[{'asiento':p['asiento'],'nombre':p['nombre'],
+                                 'documento':p['documento'],
+                                 'referencia':p['referencia'],'nota':p['nota']}
+                                for p in manifiesto['pasajeros']]})
+                respuesta['Cache-Control']='no-store'
+                return respuesta
+            except (Problema,ValueError,ObjectDoesNotExist) as e:
+                return JsonResponse({'error':getattr(e,'mensaje',str(e))},status=400)
         try:
             with transaction.atomic():
                 if request.POST.get('accion') == 'programar':
@@ -88,6 +111,60 @@ def buses(request):
                     archivo=request.FILES.get('archivo');exigir(archivo,'Seleccione el Excel de pasajeros.')
                     nuevos,actualizados=importar_pasajeros_excel(op.pk,archivo,request.user)
                     messages.success(request,f'{nuevos} pasajeros añadidos; {actualizados} actualizados.')
+                elif accion=='pasajeros_pdf':
+                    from .manifiesto_pdf import leer_manifiesto_pdf,comparar_manifiesto,filas_para_importar
+                    from .pasajeros_excel import guardar_filas
+                    archivo=request.FILES.get('archivo');exigir(archivo,'Seleccione el manifiesto PDF.')
+                    exigir(op.estado=='PROGRAMADO','Solo se carga el manifiesto antes de iniciar el viaje.')
+                    manifiesto=leer_manifiesto_pdf(archivo)
+                    comparar_manifiesto(manifiesto,s)
+                    exigir(s.comercial['capacidad'] is None or s.comercial['capacidad']==manifiesto['capacidad'],
+                           'La capacidad del PDF no coincide con el itinerario validado.')
+                    config=op.distribucion_asientos
+                    if not config.get('confirmada'):
+                        piso1=int(request.POST['piso1']);piso2=int(request.POST['piso2'])
+                        exigir(1<=piso1<=100 and 0<=piso2<=100 and piso1+piso2==manifiesto['capacidad'],
+                               'La distribución debe sumar la capacidad indicada en el PDF.')
+                        config={'piso1':piso1,'piso2':piso2,'numeracion':'continua','confirmada':True}
+                    exigir(config['piso1']+config['piso2']==manifiesto['capacidad'],
+                           'La capacidad del PDF no coincide con la distribución del bus.')
+                    correcciones={key.removeprefix('correccion_'):value for key,value in request.POST.items()
+                                  if key.startswith('correccion_')}
+                    filas=filas_para_importar(manifiesto,config,correcciones)
+                    permitidos=asientos_distribucion(config)
+                    exigir(all((p.piso,p.asiento) in permitidos for p in op.pasajeros.all()),
+                           'La distribución dejaría fuera a un pasajero existente.')
+                    nuevos,actualizados=guardar_filas(op,filas,permitidos,request.user,archivo.name,'pdf_pasajeros')
+                    if not op.distribucion_asientos.get('confirmada'):
+                        op.distribucion_asientos=config;op.save(update_fields=['distribucion_asientos'])
+                    if s.comercial['capacidad'] is None and s.original.get('origen_programacion')=='MANUAL':
+                        s.original['comercial']['capacidad']=manifiesto['capacidad']
+                        s.save(update_fields=['original'])
+                    messages.success(request,f'Manifiesto PDF verificado: {nuevos} pasajeros añadidos; {actualizados} actualizados.')
+                elif accion=='pasajero_manual':
+                    from .models import Pasajero
+                    exigir(op.estado=='PROGRAMADO' and op.distribucion_asientos.get('confirmada'),
+                           'Confirme la distribución antes de añadir un pasajero.')
+                    piso=int(request.POST['piso']);asiento=int(request.POST['asiento'])
+                    exigir((piso,asiento) in asientos_distribucion(op.distribucion_asientos),
+                           'El asiento no está en la distribución.')
+                    exigir(not op.pasajeros.filter(piso=piso,asiento=asiento).exists(),
+                           'El asiento ya tiene un pasajero.',409)
+                    referencia=request.POST.get('referencia','').strip()
+                    exigir(referencia and not op.pasajeros.filter(referencia=referencia).exists(),
+                           'Indique un boleto único para este viaje.')
+                    pasajero=Pasajero(
+                        operacion=op,referencia=referencia,nombre=request.POST.get('nombre','').strip(),
+                        documento=request.POST.get('documento','').strip(),piso=piso,asiento=asiento,
+                        origen=request.POST.get('origen','').strip() or s.origen,
+                        destino=request.POST.get('destino','').strip() or s.destino,
+                        punto=request.POST.get('punto','').strip() or s.origen,
+                        punto_desembarque=request.POST.get('punto_desembarque','').strip() or s.destino)
+                    exigir(pasajero.nombre and pasajero.documento,'Complete nombre y documento.')
+                    pasajero.full_clean();pasajero.save()
+                    Auditoria.objects.create(actor=request.user,accion='pasajero_manual',
+                        detalle={'viaje':op.pk,'pasajero':pasajero.pk,'asiento':asiento,'piso':piso})
+                    messages.success(request,'Pasajero añadido al asiento libre.')
                 elif accion=='puntos':
                     p=op.pasajeros.select_for_update().get(pk=request.POST['pasajero'])
                     exigir(op.estado=='PROGRAMADO' and p.estado=='PENDIENTE','El viaje o pasajero ya fue verificado. Se conservan sus datos.')
