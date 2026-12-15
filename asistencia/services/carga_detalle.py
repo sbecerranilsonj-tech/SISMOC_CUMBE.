@@ -44,6 +44,9 @@ def contexto_detalle_rapido(request):
         for direccion,indice in [('anterior',i-1),('siguiente',i+1)]:
             if 0<=indice<len(orden):rev[direccion+'_dni']=orden[indice];rev[direccion+'_nombre']=personas[orden[indice]]
     query={k:v for k,v in filtros.items() if k!='error' and v};query['vista']='asistencia'
+    from django.core.paginator import Paginator
     return {'detalle_jornada':d,'revision_trabajador':rev,'filtros':filtros,'consulta_asistencia':urlencode(query),
+            'total_jornadas':qs.count(),'pagina_asistencia':Paginator(qs,30).get_page(request.GET.get('pagina')),
+            'dashboard_contable':None,
             'puede_gestionar':puede_gestionar(request.user),'puede_aprobar':puede_aprobar(request.user),
             'tipos_evento':MarcacionBiometrica.TipoEvento.choices,'tipos_incidencia':IncidenciaAsistencia.TIPOS,'conceptos_ajuste':AjusteAsistencia.CONCEPTOS}

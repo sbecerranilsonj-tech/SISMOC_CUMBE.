@@ -92,8 +92,9 @@ def es_area_vigilancia(resumen):
 
 
 def nocturnas_automaticas(resumen, *, respetar_cierre=True):
-    if respetar_cierre and 'nocturnas_automaticas' in resumen.conceptos_editados:
-        return resumen.conceptos_editados['nocturnas_automaticas']
+    conceptos = getattr(resumen, 'conceptos_editados', {}) or {}
+    if respetar_cierre and 'nocturnas_automaticas' in conceptos:
+        return conceptos['nocturnas_automaticas']
     configurado = getattr(resumen.persona, 'calcular_nocturnas', None)
     return configurado if configurado is not None else not es_area_vigilancia(resumen)
 
@@ -144,7 +145,8 @@ def base_contable(resumen):
 
 
 def solo_horas_trabajadas(resumen):
-    return resumen.conceptos_editados.get('solo_horas_trabajadas', getattr(resumen.persona, 'solo_horas_trabajadas', False))
+    conceptos = getattr(resumen, 'conceptos_editados', {}) or {}
+    return conceptos.get('solo_horas_trabajadas', getattr(resumen.persona, 'solo_horas_trabajadas', False))
 
 
 def calcular_extra(resumen, porcentaje):

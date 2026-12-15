@@ -36,7 +36,9 @@ class ReglasJornadaTests(TestCase):
 
     def test_prioridad_vigencia_y_base_diaria(self):
         r = self.jornada()
-        self.assertEqual(base_jornada_segundos(r), 510 * 60)
+        # Contabilidad con dos marcas usa la base automática de 9:30 (ver
+        # test_base_contable); la regla de 510 aplica a cuatro marcas.
+        self.assertEqual(base_jornada_segundos(r), 570 * 60)
         ReglaJornada.objects.create(area='CONTABILIDAD', desde=date(2026, 8, 5), minutos_diarios=570, motivo='Rotación')
         self.assertEqual(regla_para(self.ficha, date(2026, 8, 5)).minutos_diarios, 570)
         self.assertEqual(regla_para(self.ficha, self.fecha).minutos_diarios, 510)
@@ -49,7 +51,8 @@ class ReglasJornadaTests(TestCase):
         sabado = self.jornada(date(2026, 8, 8), marcas=False)
         self.assertEqual(base_jornada_segundos(sabado), 270 * 60)
         domingo = self.jornada(date(2026, 8, 9), marcas=False)
-        self.assertEqual(base_jornada_segundos(domingo), 510 * 60)
+        # Sin marcas no se inventa una base: queda por revisar.
+        self.assertIsNone(base_jornada_segundos(domingo))
 
     def test_feriados_y_dia_empresa_no_inventan_ausencia(self):
         fechas = feriados_nacionales(2026)
@@ -62,7 +65,16 @@ class ReglasJornadaTests(TestCase):
         self.assertFalse(detalle_jornada(r)['ausencia_justificada'])
 
     def test_refrigerio_faltante_bloquea_y_confirmacion_recalcula(self):
-        r = self.jornada()
+        # Con solo dos marcas la base automática ya incluye el refrigerio y no
+        # se exige confirmarlo. El faltante aparece con cuatro marcas sin
+        # refrigerio marcado: dos ciclos de entrada/salida.
+        r = self.jornada(marcas=False)
+        r.primera_entrada = time(8)
+        r.ultima_salida = time(19)
+        r.save(update_fields=['primera_entrada', 'ultima_salida'])
+        for hora, evento in [(8, 'ENTRADA'), (12, 'SALIDA'), (13, 'ENTRADA'), (19, 'SALIDA')]:
+            MarcacionBiometrica.objects.create(identidad_biometrica=self.identidad,
+                fecha_hora=timezone.make_aware(datetime.combine(self.fecha, time(hora))), tipo_evento=evento)
         d = detalle_jornada(r)
         self.assertTrue(d['falta_refrigerio'])
         self.assertTrue(d['bloqueos'])
@@ -73,7 +85,7 @@ class ReglasJornadaTests(TestCase):
         self.assertEqual(r.conceptos_editados['refrigerio_confirmado'], 3600)
         self.assertEqual(r.horas_trabajadas, Decimal('9.00'))
         self.assertEqual(r.horas_extras_25, Decimal('0.50'))
-        self.assertEqual(MarcacionBiometrica.objects.count(), 2)
+        self.assertEqual(MarcacionBiometrica.objects.count(), 4)
         d = detalle_jornada(r)
         self.assertEqual(d['trabajo_reconstruido'], '09:00:00')
         self.assertEqual(d['refrigerio'], '01:00:00')
@@ -128,7 +140,7 @@ class ReglasJornadaTests(TestCase):
         self.assertTrue(r.historial_revision.exists())
 
     def test_pagina_y_calendario_muestran_reglas_y_colores(self):
-        self.assertContains(self.client.get(reverse('reglas_jornada')), 'Guardar día especial')
+        self.assertContains(self.client.get(reverse('reglas_jornada') + '?apartado=dias'), 'Guardar día especial')
         r = self.jornada(refrigerio=True)
         ctx = contexto_revision([r], date(2026, 8, 3), date(2026, 8, 8))
         self.assertEqual(ctx['calendario'][3]['especial'], 'Batalla de Junín')

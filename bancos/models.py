@@ -12,7 +12,7 @@ class EstadoCuenta(models.Model):
     saldo_inicial = models.DecimalField(max_digits=16, decimal_places=2)
     saldo_final = models.DecimalField(max_digits=16, decimal_places=2)
     huella = models.CharField(max_length=64, unique=True)
-    pdf = models.FileField(storage=almacen_privado, upload_to='estados/%Y/%m/')
+    pdf = models.FileField(storage=almacen_privado, upload_to='estados/%Y/%m/', blank=True)
     incidencias = models.JSONField(default=list)
     estado = models.CharField(max_length=12, default='PENDIENTE', choices=[('PENDIENTE', 'Pendiente'), ('VALIDADO', 'Validado')])
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='estados_importados')

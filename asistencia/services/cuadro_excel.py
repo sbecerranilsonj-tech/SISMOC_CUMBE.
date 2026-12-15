@@ -59,7 +59,13 @@ def construir_cuadro_excel(resumen, marcas, tramos, completa, turno, valores, re
     from asistencia.services.reglas_jornada import trabajo_efectivo
     trabajo = trabajo_efectivo(resumen, tramos) if completa else None
     saldo = trabajo - base if trabajo is not None and base is not None else None
+    # Una base automática en déficit no genera extras negativas. Solo cuando
+    # la jornada base fue fijada a mano se conserva el faltante en he25,
+    # igual que en la fórmula del Excel de control.
+    conceptos = getattr(resumen, 'conceptos_editados', {}) or {}
     extra = saldo
+    if saldo is not None and saldo < 0 and 'jornada_base' not in conceptos:
+        extra = 0
     nocturnas = segundos_nocturnos(tramos) if completa else None
     ajustes = list(resumen.ajustes.all())
     feriado_registrado = any(a.concepto == "descanso_feriado" and a.aprobado_el for a in ajustes)

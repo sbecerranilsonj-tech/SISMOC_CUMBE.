@@ -67,8 +67,10 @@ class DashboardContableTests(TestCase):
         vacio = self.pantalla(desde='2026-09-01', hasta='2026-09-30')
         self.assertEqual(vacio.context['dashboard_contable']['jornadas'], 0)
         self.assertContains(vacio, 'No hay jornadas registradas en este periodo')
-        empleado = Usuario.objects.create_user('solo_personal', email='personal@example.invalid', dni='33333333', rol='BOLETERIA')
+        empleado = Usuario.objects.create_user('solo_personal', email='personal@example.invalid', dni='33333333', rol='ADMINISTRATIVO')
         self.client.force_login(empleado)
         res = self.pantalla()
         self.assertIsNone(res.context['dashboard_contable'])
-        self.assertNotContains(res, 'Pendientes prioritarios')
+        # La frase también aparece en los datos inertes del tour guiado; lo que
+        # se comprueba es que el panel contable no se renderice.
+        self.assertNotContains(res, 'id="contable-pendientes"')

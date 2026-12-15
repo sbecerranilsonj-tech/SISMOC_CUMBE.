@@ -1,5 +1,7 @@
 from datetime import date, time
+from unittest.mock import patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
@@ -45,3 +47,28 @@ class HistorialArchivosTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.context['lotes'], [])
         self.assertEqual(respuesta.context['total_salidas'], 0)
+
+    def test_importacion_sin_original_esta_en_historial_y_no_descarga(self):
+        lote = self.lotes[1]
+        lote.archivo = ''
+        lote.save(update_fields=['archivo'])
+        respuesta = self.client.get(reverse('conductores_importar'))
+        self.assertEqual(respuesta.context['total_registros'], 1)
+        self.assertContains(respuesta, 'reporte.xlsx')
+        self.assertNotContains(respuesta, 'Descargar original')
+        self.assertEqual(self.client.get(reverse('conductores_documento', args=[lote.pk])).status_code, 404)
+
+    def test_carga_excel_persiste_salidas_pero_no_archivo(self):
+        fila = dict(fila=2, fecha=date(2026, 12, 1), hora=time(10),
+                    bus='BUS', origen='CHICLAYO', destino='JAEN',
+                    nombre_uno='', nombre_dos='', clave='f' * 64)
+        with patch('conductores.views.extraer', return_value=([fila], [])), \
+             patch('django.db.models.fields.files.FieldFile.save') as guardar:
+            respuesta = self.client.post(reverse('conductores_importar'), {
+                'archivo': SimpleUploadedFile('nuevo.xlsx', b'PK\x03\x04datos')})
+        self.assertEqual(respuesta.status_code, 302)
+        guardar.assert_not_called()
+        lote = Importacion.objects.get(nombre='nuevo.xlsx')
+        self.assertFalse(lote.archivo)
+        self.assertEqual(lote.salidas.get().bus, 'BUS')
+        self.assertContains(self.client.get(reverse('conductores_importar')), 'nuevo.xlsx')

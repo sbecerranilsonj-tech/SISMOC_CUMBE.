@@ -71,6 +71,13 @@
             {% endif %}
         {% endif %}
     </section>
+    {% if revision_trabajador.resultado_aprobacion %}
+    <section class="worker-review-result" role="status">
+        <h4>Resultado de la última aprobación conjunta</h4>
+        <p>{{ revision_trabajador.resultado_aprobacion.aprobadas }} jornadas aprobadas · {{ revision_trabajador.resultado_aprobacion.ya_aprobadas }} ya estaban aprobadas</p>
+        {% if revision_trabajador.resultado_aprobacion.pendientes %}<ul>{% for pendiente in revision_trabajador.resultado_aprobacion.pendientes %}<li>{{ pendiente.fecha }}: {{ pendiente.motivos|join:'; ' }}</li>{% endfor %}</ul>{% endif %}
+    </section>
+    {% endif %}
     <h4>Resultado por jornada</h4>
 
     <div class="table-responsive"><table class="custom-dark-table"><thead><tr><th>Fecha</th><th>Situación del día / validación</th><th>Trabajo</th><th>Refrigerio</th><th>Extras 25 %</th><th>Extras 35 %</th><th>Acciones</th></tr></thead><tbody>

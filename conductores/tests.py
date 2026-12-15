@@ -175,7 +175,8 @@ class ConductoresTests(TestCase):
         confirmar(self.lote.pk,self.usuario)
         response=self.client.get(reverse('conductores_control'))
         self.assertEqual([s.pk for s in response.context['salidas_por_confirmar']],[pendiente.pk])
-        self.assertContains(response, 'Salidas por confirmar · 1')
+        self.assertContains(response, 'Sin ventas · por confirmar')
+        self.assertContains(response, 'Confirmar que salió')
         self.assertContains(response, '<small class="cd-sv-mark">SV 1</small>', count=2)
         fila=response.context['filas'][0]
         self.assertEqual((fila['celdas'][0]['cantidad'],fila['celdas'][0]['sin_ventas']),(1,1))
@@ -312,6 +313,7 @@ class ConductoresTests(TestCase):
         self.usuario.rol='CONDUCTOR';self.usuario.save()
         self.assertEqual(self.client.post(reverse('conductores_situacion_dia'),datos).status_code,403)
     def test_importar_muestra_filas_en_orden_original_del_excel(self):
+        self.lote.archivo = 'itinerarios/reporte-prueba.xlsx'; self.lote.save(update_fields=['archivo'])
         tarde=self.salida(23)
         temprano=self.salida(7)
         tarde.fila=3;tarde.save()
@@ -331,6 +333,7 @@ class ConductoresTests(TestCase):
         self.assertNotContains(response,'data-open="importar-dialog"')
 
     def test_filas_anuladas_visibles_sin_pasar_a_control(self):
+        self.lote.archivo = 'itinerarios/reporte-prueba.xlsx'; self.lote.save(update_fields=['archivo'])
         self.salida(7); anulada=self.salida(14,anulado=True)
         response=self.client.get(reverse('conductores_importar'),{'estado':'anuladas'})
         self.assertEqual(response.context['anuladas'],1)
@@ -338,6 +341,7 @@ class ConductoresTests(TestCase):
         self.assertEqual(response.context['total_filas'],2)
 
     def test_confirmar_desde_importar_reutiliza_validaciones(self):
+        self.lote.archivo = 'itinerarios/reporte-prueba.xlsx'; self.lote.save(update_fields=['archivo'])
         self.salida(7)
         response=self.client.get(reverse('conductores_importar'),{'archivo':self.lote.pk})
         self.assertContains(response,'Confirmar y pasar a control de conductores')
@@ -347,6 +351,7 @@ class ConductoresTests(TestCase):
         self.assertEqual(response.context['validadas'],1)
         self.assertContains(response,'Reporte validado')
     def test_listado_meses_usa_fecha_de_salida_no_mes_de_carga(self):
+        self.lote.archivo = 'itinerarios/reporte-prueba.xlsx'; self.lote.save(update_fields=['archivo'])
         self.salida(7)
         s=self.salida(14); s.fecha=date(2026,8,1); s.save()
         respuesta=self.client.get(reverse('conductores_importar'),{'mes':'2026-08'})
@@ -357,6 +362,7 @@ class ConductoresTests(TestCase):
         self.assertContains(respuesta,'Subir itinerarios')
 
     def test_listado_filtros_pendientes_reconocidos_y_archivo(self):
+        self.lote.archivo = 'itinerarios/reporte-prueba.xlsx'; self.lote.save(update_fields=['archivo'])
         s=self.salida(7); s.conductor_dos=None; s.save()
         respuesta=self.client.get(reverse('conductores_importar'),{'estado':'pendientes','archivo':self.lote.pk})
         self.assertEqual(respuesta.context['pendientes_total'],1)
@@ -696,10 +702,13 @@ class ConductoresTests(TestCase):
         self.assertEqual(self.client.post(reverse('conductores_detalle',args=[self.lote.pk]),{'accion':'confirmar'}).status_code,403)
 
     def test_importar_y_detectar_mismo_archivo(self):
+        from openpyxl import Workbook
         filas,_=interpretar_filas([['Fecha','Hora','Bus','Origen','Destino','Conductor Nº1','Conductor Nº2'],['2026/07/31','7:00 am','C0H-962','Chiclayo','Cajamarca',self.a.nombre,self.b.nombre]])
+        libro=Workbook()
+        contenido=BytesIO(); libro.save(contenido)
         with TemporaryDirectory() as carpeta, patch.object(Importacion._meta.get_field('archivo').storage, 'location', carpeta), patch('conductores.views.extraer',return_value=(filas,[])):
             for _ in range(2):
-                response=self.client.post(reverse('conductores_importar'),{'archivo':SimpleUploadedFile('reporte.xls',b'archivo_prueba')})
+                response=self.client.post(reverse('conductores_importar'),{'archivo':SimpleUploadedFile('reporte.xlsx',contenido.getvalue())})
                 self.assertEqual(response.status_code,302)
         self.assertEqual(Importacion.objects.count(),2)
         self.assertEqual(Salida.objects.count(),1)

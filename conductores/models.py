@@ -39,7 +39,7 @@ class IdentidadConductor(models.Model):
 class Importacion(models.Model):
     nombre = models.CharField(max_length=255)
     huella = models.CharField(max_length=64, unique=True)
-    archivo = models.FileField(storage=almacen_itinerarios, upload_to='itinerarios/%Y/%m/')
+    archivo = models.FileField(storage=almacen_itinerarios, upload_to='itinerarios/%Y/%m/', blank=True)
     inicio = models.DateField()
     fin = models.DateField()
     estado = models.CharField(max_length=12, default='PENDIENTE', choices=[('PENDIENTE', 'Pendiente'), ('VALIDADO', 'Validado')])

@@ -19,6 +19,10 @@
         const count = host.querySelector('[data-import-count]');
         const result = host.querySelector('[data-import-result]');
         const stages = [...host.querySelectorAll('[data-import-stage]')];
+        panel.classList.add('is-indeterminate');
+        track.removeAttribute('aria-valuenow');
+        percent.textContent = 'Procesando';
+        status.textContent = 'Leyendo el Excel y guardando las marcaciones…';
         host.querySelector('[data-import-file]').textContent = `${file.name} · ${(file.size / 1024).toLocaleString('es-PE', {maximumFractionDigits: 0})} KB`;
         let completo = false;
         let ultimo = 0;
@@ -80,7 +84,14 @@
             data.append('file', file);
             data.append('progreso', 'si');
             const response = await fetch(host.dataset.importUrl, {method: 'POST', headers: {'X-CSRFToken': host.dataset.csrf}, body: data});
-            if (!response.ok || !response.headers.get('content-type')?.includes('application/x-ndjson')) {
+            const type = response.headers.get('content-type') || '';
+            if (type.includes('application/json')) {
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.detail || 'No se pudo importar el Excel.');
+                avanzar({tipo: 'completado', resultado: payload});
+                return;
+            }
+            if (!response.ok || !type.includes('application/x-ndjson')) {
                 const error = await response.json().catch(() => null);
                 throw new Error(error?.detail || 'No se pudo iniciar la importación. Revisa tu sesión y el archivo.');
             }

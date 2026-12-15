@@ -3,7 +3,7 @@ import logging
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction, DatabaseError
-from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render as django_render
 from django.views.decorators.http import require_GET, require_POST
@@ -51,7 +51,6 @@ def importar(request):
         try:
             filas, incidencias = extraer(archivo)
             etapa = 'almacenamiento'
-            archivo.seek(0)
             with transaction.atomic():
                 lote = Importacion.objects.create(nombre=archivo.name[:255], huella=huella,
                     inicio=min(f['fecha'] for f in filas), fin=max(f['fecha'] for f in filas),
@@ -64,7 +63,6 @@ def importar(request):
                         f[campo] = vinculados[f[nombre]]
                     objetos.append(Salida(importacion=lote, **f))
                 Salida.objects.bulk_create(objetos)
-                lote.archivo.save(huella + '.' + archivo.name.rsplit('.', 1)[-1].lower(), archivo)
                 Auditoria.objects.create(responsable=request.user, importacion=lote, mensaje=f'Se importaron {len(filas)} registros; quedan pendientes de validar.')
             return redirect(reverse('conductores_importar') + f'?archivo={lote.pk}')
         except ModuleNotFoundError as error:
@@ -154,6 +152,8 @@ def detalle(request, pk):
 @require_GET
 def documento(request, pk):
     lote = get_object_or_404(Importacion, pk=pk)
+    if not lote.archivo:
+        raise Http404
     return FileResponse(lote.archivo.open('rb'), as_attachment=True, filename=lote.nombre)
 
 

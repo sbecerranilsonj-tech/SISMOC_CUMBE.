@@ -36,7 +36,7 @@ class RevisionPorTrabajadorTests(TestCase):
         self.assertEqual(respuesta.context['total_trabajadores_asistencia'], 1)
         self.assertEqual(respuesta.context['pagina_trabajadores'][0]['jornadas'], 2)
         self.assertContains(respuesta, 'Revisar marcaciones')
-        self.assertNotContains(respuesta, 'revision-trabajador-dialog')
+        self.assertNotContains(respuesta, 'id="revision-trabajador-dialog"')
         respuesta = self.client.get(reverse('dashboard'), {**self.consulta, 'persona_dni': self.ficha.dni})
         self.assertContains(respuesta, 'id="revision-trabajador-dialog"')
         self.assertEqual(len(respuesta.context['revision_trabajador']['marcas']), 8)
@@ -59,7 +59,7 @@ class RevisionPorTrabajadorTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, '08:00:00')
         self.assertEqual(respuesta.context['revision_trabajador']['horario_comun_id'], self.turno.pk)
-        self.assertNotContains(respuesta, 'name="turno"')  # La asignación se gestiona en Personal y jornadas.
+        self.assertNotContains(respuesta, '<select name="turno"')  # La asignación se gestiona en Personal y jornadas.
 
     def test_marca_ajena_cancela_todos_los_cambios(self):
         ajena = MarcacionBiometrica.objects.create(usuario=self.gestor, dni=self.gestor.dni, fecha_hora=timezone.make_aware(datetime.combine(self.desde, time(9))))

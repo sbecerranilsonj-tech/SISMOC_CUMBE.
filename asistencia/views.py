@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
@@ -761,7 +762,7 @@ def importar_excel_web(request):
         validar_archivo_subido(archivo, (".xlsx", ".xls"))
     except ValidationError as exc:
         return JsonResponse({"detail": " ".join(exc.messages)}, status=400)
-    if request.POST.get('progreso') == 'si':
+    if request.POST.get('progreso') == 'si' and not os.getenv('VERCEL'):
         from asistencia.services.progreso_importacion import respuesta_importacion
         return respuesta_importacion(archivo, request.user.pk)
     from asistencia.services.zkteco_parser import ZKTecoExcelParser

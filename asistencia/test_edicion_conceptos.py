@@ -141,7 +141,7 @@ class EdicionConceptosTests(RevisionPorTrabajadorTests):
         self.assertEqual((r.horas_extras_25, r.horas_nocturnas), originales)
         self.assertFalse(r.verificado_contabilidad)
         with self.assertRaises(ValidationError):
-            guardar_conceptos(r, {**datos, 'horas_extras_25': '-1:00:00'}, self.gestor)
+            guardar_conceptos(r, {**datos, 'horas_extras_35': '-1:00:00'}, self.gestor)
         r.verificado_contabilidad = True
         with self.assertRaises(ValidationError):
             guardar_conceptos(r, datos, self.gestor)

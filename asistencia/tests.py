@@ -23,7 +23,7 @@ class RevisionAsistenciaTests(TestCase):
         cls.turno = TurnoHorario.objects.create(nombre="Turno mañana", hora_entrada=time(8), hora_salida=time(17), hora_inicio_refrigerio=time(12), hora_fin_refrigerio=time(12, 45))
         cls.admin = Usuario.objects.create_user("admin_prueba", email="admin@example.invalid", dni="10000001", rol="ADMINISTRADOR")
         cls.contadora = Usuario.objects.create_user("contadora_prueba", email="contadora@example.invalid", dni="10000002", rol="CONTADORA")
-        cls.empleado = Usuario.objects.create_user("empleado_prueba", email="empleado@example.invalid", first_name="Trabajador de prueba", dni="10000003", rol="BOLETERIA", turno=cls.turno, agencia_sede="Chiclayo")
+        cls.empleado = Usuario.objects.create_user("empleado_prueba", email="empleado@example.invalid", first_name="Trabajador de prueba", dni="10000003", rol="ADMINISTRATIVO", turno=cls.turno, agencia_sede="Chiclayo")
         cls.otro = Usuario.objects.create_user("otro_prueba", email="otro@example.invalid", first_name="Persona reservada", dni="10000004", rol="ADMINISTRATIVO", turno=cls.turno, agencia_sede="Jaén")
         cls.resumen = ResumenAsistenciaDiaria.objects.create(usuario=cls.empleado, fecha=cls.dia, primera_entrada=time(8), ultima_salida=time(17), horas_trabajadas=Decimal("8.25"), turno_aplicado=cls.turno)
         for hora, tipo in [(time(8), "ENTRADA"), (time(12), "SALIDA_REFRIGERIO"), (time(12, 45), "RETORNO_REFRIGERIO"), (time(17), "SALIDA")]:
@@ -333,14 +333,14 @@ class RevisionAsistenciaTests(TestCase):
 
     def test_dashboard_separa_indicadores_y_registro_huellero(self):
         self.client.force_login(self.contadora)
-        res = self.client.get(reverse("dashboard"), self.filtros)
+        res = self.client.get(reverse("dashboard"), {**self.filtros, "vista": "dashboard"})
         self.assertEqual(res.status_code, 200)
         html = res.content.decode()
         dashboard = html.split('<div id="view-dashboard"', 1)[1].split('<div id="view-huellero"', 1)[0]
         huellero = html.split('<div id="view-huellero"', 1)[1].split('<div id="view-asistencia"', 1)[0]
         self.assertIn("Dashboard general", dashboard)
         self.assertIn("Pendientes prioritarios", dashboard)
-        self.assertIn("Trabajadores del periodo", dashboard)
+        self.assertIn('id="contable-pendientes"', dashboard)
         self.assertNotIn("Indicadores de próximos sprints", dashboard)
         self.assertNotIn('id="tablaZkLive"', dashboard)
         self.assertNotIn('id="btnSync"', dashboard)

@@ -46,9 +46,12 @@ class FiltroAreaTests(TestCase):
 
     def test_panel_y_retorno_conservan_area(self):
         filtros, _ = self.consultar(area='Ventas')
+        request = RequestFactory().get('/')
+        request.user = self.admin
+        request.session = {}
         html = render_to_string('asistencia/panel.html', {
             'filtros': filtros, 'areas_asistencia': ['Contabilidad', 'Ventas'],
-        })
+        }, request=request)
         self.assertIn('name="area"', html)
         self.assertIn('value="Ventas" selected', html)
         self.assertNotIn('name="estado"', html)

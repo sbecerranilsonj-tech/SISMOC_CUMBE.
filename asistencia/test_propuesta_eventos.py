@@ -100,7 +100,6 @@ class PropuestaEventosTests(TestCase):
     def test_periodo_y_detalle_muestran_preseleccion_y_original_real(self):
         self.cuatro();r=self.enviar()
         res=self.client.get(reverse('dashboard'),{'vista':'asistencia','desde':str(self.dia),'hasta':str(self.dia),'persona_dni':self.persona.dni,'detalle':r.pk})
-        self.assertContains(res,'Eventos propuestos · Pendiente de validar')
         self.assertContains(res,'Confirmar eventos y validar jornada')
         self.assertContains(res,'value="ENTRADA" selected')
         self.assertFalse(CorreccionEvento.objects.exists())

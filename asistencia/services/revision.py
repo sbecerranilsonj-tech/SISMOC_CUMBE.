@@ -19,7 +19,17 @@ GESTORES = ROLES_GESTION
 
 
 def puede_gestionar(usuario):
-    return usuario.is_active and usuario.esta_activo and (usuario.is_superuser or usuario.rol in GESTORES)
+    """Solo gestiona un usuario activo con rol de gestión.
+
+    Se usa también en procesadores de contexto y pruebas con objetos simulados:
+    cualquier atributo ausente equivale a no tener el permiso, nunca a un error.
+    """
+    return bool(
+        getattr(usuario, 'is_active', False)
+        and getattr(usuario, 'esta_activo', False)
+        and (getattr(usuario, 'is_superuser', False)
+             or getattr(usuario, 'rol', None) in GESTORES)
+    )
 
 
 def puede_aprobar(usuario):

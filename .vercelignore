@@ -1,0 +1,48 @@
+# Archivos que nunca deben subirse a Vercel.
+
+# Dependencias y artefactos locales
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+staticfiles/
+tmp/
+outputs/
+*.log
+*.zip
+*.apk
+*.aab
+
+# Secretos y base de datos local
+.env
+.env.*
+!.env.vercel.example
+*.sqlite3
+sismoc_cumbe_db.sqlite3
+dump_data.json
+*.sql
+*.dump
+*.backup
+*.bak
+*.bak-*
+
+# Datos reales y respaldos: no forman parte del despliegue
+media/
+private_bancos/
+private_conductores/
+PROYECTOS/
+respaldos/
+RESPALDO_*/
+recuperado_demo/
+versiones/
+herramientas/agente_huellero/config.json
+herramientas/agente_huellero/ultimo_envio.json
+
+# Partes que no se ejecutan en Vercel
+mobile/
+desktop/
+docs/
+diff_actual.txt
+diff_out.txt
+check_guide.py

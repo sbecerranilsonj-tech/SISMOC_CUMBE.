@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, prefetch_related_objects
 from django.utils import timezone
-from asistencia.models import Trabajador, ResumenAsistenciaDiaria, MarcacionBiometrica, ProgramacionHorario, CierreAsistencia, RevisionAsistencia
+from asistencia.models import Trabajador, ResumenAsistenciaDiaria, MarcacionBiometrica, ProgramacionHorario, CierreAsistencia, RevisionAsistencia, DescansoProgramado, ReglaJornada
 from asistencia.services.revision import detalle_jornada
 from asistencia.services.cuadro_excel import segundos_nocturnos, base_jornada_segundos
 from asistencia.services.horarios import actualizar_tardanza
@@ -123,8 +123,18 @@ def pasar_a_asistencia(trabajadores_ids, desde, hasta, actor, *, marcas_ids=None
         nuevas_filas = [r for r, _ in pendientes_creacion]
         ResumenAsistenciaDiaria.objects.bulk_create(nuevas_filas, batch_size=250)
         prefetch_related_objects(nuevas_filas, 'incidencias', 'ajustes')
+        # Reglas y descansos se consultan una sola vez para todo el periodo:
+        # detalle_jornada los usa por jornada y sin caché haría dos consultas
+        # por cada día enviado.
+        from asistencia.services.reglas_jornada import regla_para
+        descansos_por_ficha = {}
+        for descanso in DescansoProgramado.objects.filter(trabajador_id__in=[f.pk for f in fichas], desde__lte=hasta, hasta__gte=desde):
+            descansos_por_ficha.setdefault(descanso.trabajador_id, []).append(descanso)
+        reglas_vigentes = list(ReglaJornada.objects.filter(desde__lte=hasta))
         historial = []
         for resumen, registros in pendientes_creacion:
+            resumen._descansos_programados = descansos_por_ficha.get(resumen.trabajador_id, [])
+            resumen._regla_jornada = regla_para(resumen.trabajador, resumen.fecha, reglas=reglas_vigentes)
             detalle = detalle_jornada(resumen, marcas_consulta=registros, incluir_formulario=False, cierre_confirmado=False)
             if detalle["completa"]:
                 trabajo = sum((tramo["fin"] - tramo["inicio"]).total_seconds() for tramo in detalle["tramos"])

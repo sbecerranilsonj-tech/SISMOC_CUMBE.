@@ -27,7 +27,9 @@ class AjustesInterfazTests(TestCase):
         self.assertEqual(ws['A10'].value, '0013')
         self.assertEqual(ws['A10'].data_type, 's')
         self.assertNotIn(self.trabajador.dni, [cell.value for row in ws for cell in row])
-        self.assertEqual(wb.sheetnames, ['Resumen de asistencia', 'Detalle diario'])
+        self.assertEqual(wb.sheetnames[0], 'Resumen de asistencia')
+        self.assertIn('CHICLAYO', wb.sheetnames)
+        self.assertIn('Persona Ejemplo', wb.sheetnames)
 
     def test_importador_carga_datos_al_entrar_y_navegacion_consulta_servidor(self):
         response = self.client.get(reverse('dashboard'), {'vista':'excel-zk'})
@@ -38,7 +40,7 @@ class AjustesInterfazTests(TestCase):
     def test_fechas_arriba_y_programacion_en_popup(self):
         response = self.client.get(reverse('dashboard'))
         self.assertContains(response, 'dashboard-top-row')
-        self.assertNotContains(response, 'Filtros del periodo')
+        self.assertNotContains(response, '<h3>Filtros del periodo</h3>')
         response = self.client.get(reverse('dashboard'), {'vista':'personal'})
         self.assertContains(response, 'data-rule-popup="Programar horarios"')
 

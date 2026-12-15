@@ -7,7 +7,7 @@
     <div class="banco-titular">
         <div class="banco-sello" aria-hidden="true"><svg class="ui-icon"><use href="#icon-bank"></use></svg></div>
         <div><p class="etiqueta">TITULAR DE LA CUENTA</p><h2>Empresa de Transportes<br>El Cumbe S.A.</h2><p class="banco-direccion">José Quiñones 425<br>Chiclayo · Lambayeque</p></div>
-        <a class="banco-documento" href="{% url 'bancos_pdf' estado.pk %}" target="_blank" rel="noopener"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>Consultar PDF original <span aria-hidden="true">↗</span></a>
+        {% if estado.pdf %}<a class="banco-documento" href="{% url 'bancos_pdf' estado.pk %}" target="_blank" rel="noopener"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>Consultar PDF original <span aria-hidden="true">↗</span></a>{% else %}<span class="ayuda">PDF original conservado en su equipo.</span>{% endif %}
     </div>
     <div class="banco-datos">
         <div class="banco-cuenta"><span class="banco-campo">CÓDIGO DE CUENTA</span><strong>{{ estado.cuenta }}</strong><span class="banco-banco">Banco de Crédito del Perú</span></div>

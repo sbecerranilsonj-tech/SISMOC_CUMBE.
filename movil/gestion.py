@@ -88,8 +88,6 @@ def gestionar(accion, p, d, permitir_correccion=False):
             nuevas += 1
             if not s.anulado:
                 aviso_operacion(Operacion.objects.get(salida=s), f'Viaje asignado: {s.fecha} {s.hora:%H:%M}, {s.origen} → {s.destino}.')
-        if not existente:
-            archivo.seek(0); lote.archivo.save(huella+'.'+archivo.name.rsplit('.',1)[-1], archivo)
         Auditoria.objects.create(actor=p.usuario, accion=accion, detalle={'lote': lote.pk, 'nuevas': nuevas, 'repetidas': repetidas})
         return {'mensaje': f'{nuevas} salidas incorporadas; {repetidas} ya existentes conservadas.'}
     if accion == 'asignar':

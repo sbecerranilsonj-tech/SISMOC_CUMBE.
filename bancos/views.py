@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Sum, Count
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
@@ -35,14 +35,12 @@ def panel(request):
             return redirect('bancos_detalle', pk=existente.pk)
         try:
             datos, filas = extraer(archivo)
-            archivo.seek(0)
             with transaction.atomic():
                 # Evita dos documentos diferentes para un período ya registrado.
                 if EstadoCuenta.objects.filter(cuenta=datos['cuenta'], inicio__lte=datos['fin'], fin__gte=datos['inicio']).exists():
                     raise ValueError('Ya existe un estado de esa cuenta con fechas superpuestas. Revise el historial antes de importar otro.')
                 estado = EstadoCuenta.objects.create(**datos, huella=huella, creado_por=request.user)
                 Movimiento.objects.bulk_create([Movimiento(estado_cuenta=estado, **fila) for fila in filas])
-                estado.pdf.save(f'{huella}.pdf', archivo, save=True)
                 Revision.objects.create(estado_cuenta=estado, responsable=request.user, detalle={'accion': 'Importación', 'movimientos': len(filas)})
             messages.success(request, 'PDF importado. Revise los movimientos antes de pasarlos al control bancario.')
             return redirect('bancos_detalle', pk=estado.pk)
@@ -84,9 +82,22 @@ def detalle(request, pk, contexto=None, form_importacion=None, procesar_post=Tru
                 messages.error(request, 'El período ya fue validado y no admite cambios.')
                 return redirect('bancos_detalle', pk=pk)
             if request.POST.get('accion') == 'recomprobar':
+                nuevo_pdf = request.FILES.get('pdf')
+                if not estado.pdf and not nuevo_pdf:
+                    messages.error(request, 'Seleccione el PDF original para volver a comprobarlo.')
+                    return redirect('bancos_detalle', pk=pk)
                 try:
-                    with estado.pdf.open('rb') as archivo:
-                        datos, originales = extraer(archivo)
+                    if nuevo_pdf:
+                        formulario = ImportarForm(files={'pdf': nuevo_pdf})
+                        if not formulario.is_valid():
+                            raise ValueError('El PDF seleccionado no es válido.')
+                        if hashlib.sha256(nuevo_pdf.read()).hexdigest() != estado.huella:
+                            raise ValueError('El PDF no corresponde al documento importado. Seleccione el original.')
+                        nuevo_pdf.seek(0)
+                        datos, originales = extraer(nuevo_pdf)
+                    else:
+                        with estado.pdf.open('rb') as archivo:
+                            datos, originales = extraer(archivo)
                     guardados = estado.movimientos.aggregate(cargo=Sum('cargo'), abono=Sum('abono'))
                     coinciden = all(datos[k] == getattr(estado, k) for k in ('cuenta', 'inicio', 'fin', 'saldo_inicial', 'saldo_final'))
                     coinciden = coinciden and len(originales) == estado.movimientos.count()
@@ -98,6 +109,8 @@ def detalle(request, pk, contexto=None, form_importacion=None, procesar_post=Tru
                         estado.save(update_fields=['incidencias'])
                         Revision.objects.create(estado_cuenta=estado, responsable=request.user, detalle={'accion': 'Comprobación del PDF', 'incidencias': len(estado.incidencias)})
                         messages.success(request, 'Comprobación terminada. Los movimientos y sus correcciones se conservaron.')
+                except ValueError as error:
+                    messages.error(request, str(error))
                 except Exception:
                     logger.exception('No se pudo recomprobar el estado bancario')
                     messages.error(request, 'No se pudo volver a comprobar el PDF. Se conservaron los datos existentes.')
@@ -177,6 +190,8 @@ def control(request):
 @acceso
 def documento(request, pk):
     estado = get_object_or_404(EstadoCuenta, pk=pk)
+    if not estado.pdf:
+        raise Http404
     return FileResponse(estado.pdf.open('rb'), content_type='application/pdf', as_attachment=False, filename='estado-bcp.pdf')
 
 
@@ -191,7 +206,7 @@ def diagnostico(request, pk):
         lineas.append(i if not i.startswith('Página ') else 'Existe una línea de movimiento sin interpretar; consultar la incidencia en pantalla.')
     if not estado.incidencias:
         lineas.append('Sin incidencias de lectura guardadas.')
-    lineas += ['', 'ALCANCE', 'Este diagnóstico usa los datos y las incidencias guardadas. No vuelve a procesar el PDF.', 'Para actualizar las comprobaciones, utilice Volver a comprobar PDF.']
+    lineas += ['', 'ALCANCE', 'Este diagnóstico usa los datos y las incidencias guardadas. No vuelve a procesar el PDF.', 'Compare con el documento local y corrija los movimientos en pantalla.']
     revision = estado.revisiones.select_related('responsable').order_by('-fecha').first()
     if revision:
         lineas += ['', 'ÚLTIMA ACCIÓN', str(revision.detalle.get('accion', 'Revisión')), f'Fecha: {timezone.localtime(revision.fecha):%d/%m/%Y %H:%M}']

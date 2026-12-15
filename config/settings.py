@@ -25,7 +25,15 @@ if len(SECRET_KEY) < 50 or SECRET_KEY.startswith('django-insecure-'):
 if len(JWT_SIGNING_KEY) < 32:
     raise ImproperlyConfigured('Configure JWT_SIGNING_KEY con al menos 32 caracteres aleatorios.')
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+VERCEL = os.getenv("VERCEL") == "1"
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+if VERCEL:
+    # Vercel expone el dominio del despliegue y el de producción; los dominios
+    # propios se agregan en ALLOWED_HOSTS.
+    ALLOWED_HOSTS += [
+        host for host in (os.getenv('VERCEL_URL'), os.getenv('VERCEL_PROJECT_PRODUCTION_URL'))
+        if host and host not in ALLOWED_HOSTS
+    ]
 ESCRITORIO = os.getenv('SISMOC_EDITION', 'demostracion') == 'escritorio'
 MOVIL_HABILITADO = not ESCRITORIO
 SISMOC_DESCANSO_PUBLICACION_HABILITADA = (
@@ -42,10 +50,15 @@ if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
 CSRF_TRUSTED_ORIGINS = [v.strip() for v in os.getenv('CSRF_TRUSTED_ORIGINS','').split(',') if v.strip()]
 if os.getenv('RAILWAY_PUBLIC_DOMAIN'):
     CSRF_TRUSTED_ORIGINS.append('https://' + os.environ['RAILWAY_PUBLIC_DOMAIN'])
+if VERCEL:
+    for host in (os.getenv('VERCEL_URL'), os.getenv('VERCEL_PROJECT_PRODUCTION_URL')):
+        origen = 'https://' + host if host else ''
+        if origen and origen not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(origen)
 if not DEBUG and not ESCRITORIO:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     # Solo se fuerza HTTPS cuando hay proxy/cloud; el servidor local es HTTP.
-    SECURE_SSL_REDIRECT = bool(os.getenv('RAILWAY_ENVIRONMENT_ID')) or \
+    SECURE_SSL_REDIRECT = VERCEL or bool(os.getenv('RAILWAY_ENVIRONMENT_ID')) or \
         os.getenv('SISMOC_FORCE_HTTPS', 'False').lower() in ('true', '1', 'yes')
     SECURE_REDIRECT_EXEMPT = [r'^health/$']
     SESSION_COOKIE_SECURE = True
@@ -122,6 +135,21 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+# Caché compartida entre instancias. En local basta la de proceso; en Vercel
+# cada instancia tiene la suya y el estado/comandos del agente del huellero
+# se perderían entre invocaciones. Con REDIS_URL (p. ej. Upstash) se usa
+# Redis; si falla, se degrada a "sin caché" en vez de romper la página.
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": REDIS_URL,
+            "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2,
+                        "IGNORE_EXCEPTIONS": True},
+        }
+    }
+
 
 # ==============================================================================
 # BASE DE DATOS
@@ -177,7 +205,8 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-DATA_DIR = Path(os.getenv('DATA_DIR', str(BASE_DIR)))
+# En Vercel el paquete de la función es de solo lectura: solo /tmp se puede escribir.
+DATA_DIR = Path(os.getenv('DATA_DIR', '/tmp' if VERCEL else str(BASE_DIR)))
 MEDIA_URL = "/media/"
 MEDIA_ROOT = DATA_DIR / 'media'
 PRIVATE_BANCOS_ROOT = DATA_DIR / 'private_bancos'

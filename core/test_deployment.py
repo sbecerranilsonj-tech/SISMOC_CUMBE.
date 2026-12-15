@@ -3,7 +3,7 @@ import tempfile
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command, CommandError
 
@@ -31,7 +31,12 @@ class DeploymentTests(TestCase):
             with self.assertRaises(CommandError):call_command('bootstrap_admin',stdout=StringIO())
         self.assertFalse(get_user_model().objects.filter(username='admin_invalido').exists())
 
+
+@override_settings(ROOT_URLCONF='deploy.test_urls')
+class DeploymentMediaTests(TransactionTestCase):
     def test_media_exige_sesion_y_permisos_y_no_permite_recorrido(self):
+        # No puede ser TestCase: cerrar la respuesta dispara request_finished y,
+        # dentro de su transacción, PostgreSQL quedaría con la conexión cerrada.
         with tempfile.TemporaryDirectory() as d,override_settings(MEDIA_ROOT=d):
             Path(d,'privado.txt').write_text('archivo sintético',encoding='utf-8')
             self.assertEqual(self.client.get('/media/privado.txt').status_code,302)

@@ -176,7 +176,9 @@ class PanelOperativoTests(TestCase):
     def test_ventas_y_flota_en_panel_boleteria_no_contadora(self):
         usuario,_=self.gestor()
         response=self.client.get('/?vista=asistencia')
-        self.assertNotContains(response,'Programación y embarque')
+        # La frase también aparece en los datos inertes del tour guiado; lo que
+        # se comprueba es que el menú no ofrezca el módulo a una contadora.
+        self.assertNotContains(response,'href="/movil/buses/"')
         self.assertNotContains(response,'id="view-flota"')
         self.assertEqual(self.client.get('/movil/ventas/').status_code,403)
         usuario.rol='BOLETERIA';usuario.save(update_fields=['rol'])

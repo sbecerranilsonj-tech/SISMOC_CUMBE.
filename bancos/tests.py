@@ -187,6 +187,8 @@ class FlujoBancarioTests(TestCase):
 
     def test_recomprobar_actualiza_incidencias_sin_duplicar(self):
         from io import BytesIO
+        self.estado.pdf = 'estados/antiguo.pdf'
+        self.estado.save(update_fields=['pdf'])
         self.estado.incidencias = ['Totales no reconocidos por el lector anterior']
         self.estado.save()
         datos = {k: getattr(self.estado, k) for k in ('cuenta', 'inicio', 'fin', 'saldo_inicial', 'saldo_final')}
@@ -201,6 +203,38 @@ class FlujoBancarioTests(TestCase):
         self.client.post(url, {'accion': 'validar'})
         self.estado.refresh_from_db()
         self.assertEqual(self.estado.estado, 'VALIDADO')
+
+    def test_importacion_nueva_conserva_datos_sin_guardar_pdf(self):
+        import hashlib
+        contenido = b'%PDF-1.7\nnuevo'
+        datos = dict(cuenta='CUENTA-NUEVA', inicio=date(2026, 8, 1), fin=date(2026, 8, 31),
+                     saldo_inicial=Decimal('0'), saldo_final=Decimal('45'), incidencias=[])
+        fila = dict(orden=1, pagina=2, fecha=date(2026, 8, 1), fecha_valor=date(2026, 8, 1),
+                    descripcion='Ingreso', cargo=Decimal('0'), abono=Decimal('45'))
+        with patch('bancos.views.extraer', return_value=(datos, [fila])), patch('django.db.models.fields.files.FieldFile.save') as guardar:
+            respuesta = self.client.post(reverse('bancos_importar'), {
+                'pdf': SimpleUploadedFile('nuevo.pdf', contenido)})
+        self.assertEqual(respuesta.status_code, 302)
+        guardar.assert_not_called()
+        estado = EstadoCuenta.objects.get(cuenta='CUENTA-NUEVA')
+        self.assertFalse(estado.pdf)
+        self.assertEqual(estado.movimientos.get().descripcion, 'Ingreso')
+        pagina = self.client.get(reverse('bancos_detalle', args=[estado.pk]))
+        self.assertContains(pagina, 'PDF original conservado en su equipo')
+        self.assertNotContains(pagina, 'Consultar PDF original')
+        self.assertEqual(self.client.get(reverse('bancos_pdf', args=[estado.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse('bancos_detalle', args=[estado.pk]),
+                                          {'accion': 'recomprobar'}).status_code, 302)
+        estado.incidencias = ['Comprobar lectura']
+        estado.save(update_fields=['incidencias'])
+        self.assertEqual(estado.huella, hashlib.sha256(contenido).hexdigest())
+        with patch('bancos.views.extraer', return_value=(datos, [fila])):
+            self.client.post(reverse('bancos_detalle', args=[estado.pk]), {
+                'accion': 'recomprobar', 'pdf': SimpleUploadedFile('nuevo.pdf', contenido)})
+        estado.refresh_from_db()
+        self.assertEqual(estado.incidencias, [])
+        self.assertEqual(estado.movimientos.count(), 1)
+        self.assertFalse(estado.pdf)
 
     def test_paginas_renderizan(self):
         for nombre in ['bancos_importar', 'bancos_validacion', 'bancos_control']:

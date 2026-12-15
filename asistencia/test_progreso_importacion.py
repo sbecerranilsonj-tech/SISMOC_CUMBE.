@@ -58,3 +58,20 @@ class ProgresoImportacionTests(TransactionTestCase):
         self.assertEqual(self.client.post(self.url,{'file':SimpleUploadedFile('texto.txt',b'test'),'progreso':'si'}).status_code,400)
         self.actor.rol='BOLETERIA';self.actor.save()
         self.assertEqual(self.client.post(self.url,{'file':self.archivo(),'progreso':'si'}).status_code,403)
+
+    @patch.dict('os.environ', {'VERCEL': '1'})
+    def test_vercel_procesa_en_peticion_y_devuelve_json_sin_streaming(self):
+        response = self.client.post(self.url, {'file': self.archivo(3), 'progreso': 'si'})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.streaming)
+        self.assertEqual(response.json()['filas_procesadas'], 3)
+        self.assertEqual(MarcacionBiometrica.objects.count(), 3)
+
+    @patch.dict('os.environ', {'VERCEL': '1'})
+    def test_vercel_error_revierte_carga(self):
+        with patch('asistencia.services.zkteco_parser.FilaImportacionBiometrica.objects.create',
+                   side_effect=ValidationError('Error de prueba')):
+            response = self.client.post(self.url, {'file': self.archivo(3), 'progreso': 'si'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Error de prueba', response.json()['detail'])
+        self.assertFalse(CargaArchivoAsistencia.objects.exists())

@@ -28,7 +28,6 @@ def descartar(session):
 
 
 def preparar(session,nombre,filas,comparacion,contenido):
-    from django.core.files.base import ContentFile
     descartar(session)
     cambios=[c for c in comparacion if c['estado'] in ('CAMBIO','CONFLICTO','PENDIENTE')]
     for c in cambios:
@@ -50,7 +49,6 @@ def preparar(session,nombre,filas,comparacion,contenido):
             if d['campo'] in CAMPOS:
                 campo,tipo=CAMPOS[d['campo']];d.update(codigo=campo,tipo=tipo,valor='' if d['despues']=='None' else d['despues'])
     revision={'archivo':nombre,'token':secrets.token_urlsafe(24),'vence':time.time()+3600,'filas':json.loads(json.dumps(filas,cls=DjangoJSONEncoder)),'cambios':cambios,'bloqueada':any(c['estado']!='CAMBIO' for c in cambios),'sha256':hashlib.sha256(contenido).hexdigest()}
-    revision['documento']=almacen_itinerarios().save('revisiones/'+secrets.token_hex(24)+'.'+nombre.rsplit('.',1)[-1],ContentFile(contenido))
     session['revision_itinerario']=revision
 
 
@@ -121,13 +119,13 @@ def validar(session,post,usuario):
         if s.anulado:s.estado_operativo='CANCELADO'
         s.full_clean();s.save()
         if s.anulado:Operacion.objects.filter(salida=s).update(estado='CANCELADO')
-        Auditoria.objects.create(actor=usuario,accion='validar_cambio_itinerario',detalle={'salida':s.pk,'archivo':revision['archivo'],'documento':revision['documento'],'sha256':revision['sha256'],'antes':antes,'despues':huella_salida(s)})
+        Auditoria.objects.create(actor=usuario,accion='validar_cambio_itinerario',detalle={'salida':s.pk,'archivo':revision['archivo'],'sha256':revision['sha256'],'antes':antes,'despues':huella_salida(s)})
     # Las filas nuevas se incorporan al mismo flujo; las coincidencias conservan su registro.
     from .comparacion_itinerarios import comparar_filas
     nuevas=[f for f,c in zip(filas.values(),comparar_filas(list(filas.values()))) if c['estado']=='NUEVO']
     if nuevas:
         lote=Importacion.objects.filter(huella=revision['sha256']).first()
-        if not lote:lote=Importacion.objects.create(nombre=revision['archivo'],huella=revision['sha256'],archivo=revision['documento'],inicio=min(f['fecha'] for f in nuevas),fin=max(f['fecha'] for f in nuevas),estado='VALIDADO',creado_por=usuario,validado_por=usuario,validado=timezone.now())
+        if not lote:lote=Importacion.objects.create(nombre=revision['archivo'],huella=revision['sha256'],inicio=min(f['fecha'] for f in nuevas),fin=max(f['fecha'] for f in nuevas),estado='VALIDADO',creado_por=usuario,validado_por=usuario,validado=timezone.now())
         for f in nuevas:
             a,b=buscar_conductor(f['nombre_uno']),buscar_conductor(f['nombre_dos'])
             exigir(f['anulado'] or (a and b and a.pk!=b.pk),'Hay conductores nuevos sin identificar.')
