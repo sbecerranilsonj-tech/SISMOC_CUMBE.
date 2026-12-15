@@ -191,6 +191,11 @@
       form.querySelectorAll('button').forEach(b => b.disabled = false);
     }
   });
+  area.addEventListener('change', event => {
+    if (event.target.matches('[data-traspaso] select[name="salida_apoyo"]')) {
+      event.target.closest('[data-traspaso]').querySelector('.cd-traspaso-manual').hidden = !!event.target.value;
+    }
+  });
   const calendarioAmpliado = document.getElementById('calendario-ampliado');
   if (area.dataset.seccion === 'control') {
     const accionesCalendario = document.createElement('div');

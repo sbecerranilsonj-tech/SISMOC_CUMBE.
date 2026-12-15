@@ -22,3 +22,40 @@
 }
 .cd-trip-popup { width: min(760px, 94vw); }
 .cd-trip-popup h3 { margin: 0 0 14px; padding-right: 35px; }
+.cd-trip-popup .cd-traspaso-resumen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.cd-trip-popup .cd-trip-popup-meta{margin:0;color:var(--text-muted,#5c697a)}
+.cd-trip-popup.cd-dialog{max-height:min(86dvh,850px);overflow-y:auto}
+.cd-trip-popup .cd-traspaso-resumen{margin:14px 0 18px}
+.cd-trip-popup .cd-actions{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:0}
+.cd-trip-popup .cd-traspaso-resumen>div{background:var(--bg-card,#f7f9fb);border:1px solid var(--border-color,#dce3e9);border-radius:10px;padding:11px 13px;min-width:0;overflow-wrap:anywhere}
+.cd-trip-popup .cd-traspaso-resumen small{display:block;color:var(--text-muted,#5c697a);font-size:.75rem;margin-bottom:4px}
+.cd-trip-popup [data-traspaso]:not([hidden]){display:grid;gap:12px;margin-top:18px;padding:17px;border:1px solid #e9cba9;border-radius:12px;background:#fff9f2}
+.cd-trip-popup [data-traspaso] legend{font-weight:750;padding:0 7px}
+.cd-trip-popup [data-traspaso] p{margin:0;color:#654827;font-size:.84rem}
+.cd-trip-popup [data-traspaso] label{display:grid;gap:5px;min-width:0;font-size:.82rem;font-weight:650}
+.cd-trip-popup [data-traspaso] input,.cd-trip-popup [data-traspaso] select{min-width:0;width:100%;min-height:42px;padding:9px;border:1px solid var(--border-color,#dce3e9);border-radius:8px;background:var(--bg-card,#fff);color:var(--text-main,#1d2938)}
+.cd-trip-popup .cd-traspaso-manual{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cd-trip-popup .cd-traspaso-manual[hidden]{display:none}
+.cd-trip-popup [data-traspaso] .cd-button{justify-self:start}
+@media(max-width:600px){.cd-trip-popup .cd-traspaso-resumen,.cd-trip-popup .cd-traspaso-manual{grid-template-columns:1fr}.cd-trip-popup [data-traspaso] .cd-button{width:100%}}
+.cd-review-popup.cd-dialog{position:relative;padding:0;overflow-y:auto}
+.cd-review-popup .cd-close{position:absolute;float:none;top:18px;right:20px;z-index:1}
+.cd-review-popup .cd-review-head{padding:20px 55px 16px 23px;background:#fff8f0;border-bottom:1px solid #f2dfc8}
+.cd-review-popup .cd-review-head h3{margin:0;padding:0}
+.cd-review-popup .cd-review-head p{margin:5px 0 0;color:#855327;font-size:.8rem}
+.cd-review-popup .cd-review-route{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0;padding:17px 23px 14px}
+.cd-review-popup .cd-review-route span{color:#b35c18}
+.cd-review-popup .cd-review-route small{color:#5b6b7c}
+.cd-review-popup .cd-traspaso-resumen{margin:0 23px 19px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cd-review-popup .cd-traspaso-resumen>div{padding:12px 14px}
+.cd-review-popup .cd-traspaso-resumen .cd-review-bus{grid-column:1/-1;background:#fff2e4;border-color:#eab988}
+.cd-review-popup .cd-review-bus small{color:#85430d}
+.cd-review-popup .cd-review-bus strong{color:#55351e;font-size:1.03rem}
+.cd-review-popup .cd-traspaso-resumen .cd-review-driver{background:#f2f8f8;border-color:#d7e5e5}
+.cd-review-popup .cd-review-driver small{color:#426568}
+.cd-review-popup .cd-review-driver strong{color:#20343b}
+.cd-review-popup .cd-review-decisions{border-top:1px solid #e5ecef;padding:16px 23px 20px}
+.cd-review-popup .cd-review-decisions h4{margin:0 0 12px;font-size:.9rem}
+.cd-review-popup .cd-review-decisions .cd-actions .cd-button:last-child{background:#fff2e4;border-color:#e8b882;color:#88430d}
+.cd-review-popup [data-traspaso],.cd-review-popup [data-resolver-errors]:not([hidden]),.cd-review-popup .cd-notice{margin-left:23px;margin-right:23px}
+@media(max-width:600px){.cd-review-popup .cd-review-head,.cd-review-popup .cd-review-route,.cd-review-popup .cd-review-decisions{padding-left:16px;padding-right:16px}.cd-review-popup .cd-traspaso-resumen{margin-left:16px;margin-right:16px;grid-template-columns:1fr}.cd-review-popup .cd-review-bus{grid-column:auto}.cd-review-popup .cd-review-decisions .cd-actions{display:grid}.cd-review-popup .cd-review-decisions .cd-button{text-align:left;width:100%}.cd-review-popup [data-traspaso],.cd-review-popup [data-resolver-errors]:not([hidden]),.cd-review-popup .cd-notice{margin-left:16px;margin-right:16px}}

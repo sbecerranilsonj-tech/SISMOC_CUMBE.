@@ -161,6 +161,7 @@ def documento(request, pk):
 def control(request):
     from django.conf import settings
     from movil.models import Perfil, AutorizacionInicialDescanso
+    from movil.programacion_manual import placas_disponibles
     ultimo = Importacion.objects.filter(estado='VALIDADO').first()
     hoy = timezone.localdate()
     inicial = {'desde': ultimo.inicio if ultimo else hoy.replace(day=1), 'hasta': ultimo.fin if ultimo else hoy}
@@ -191,6 +192,11 @@ def control(request):
         if settings.SISMOC_DESCANSO_PUBLICACION_HABILITADA else []
     )
     return render(request, 'conductores/control.html', {'seccion': 'control', 'periodo': periodo, 'form': form,
+        'placas_apoyo': placas_disponibles(),
+        'conductores_apoyo': Conductor.objects.order_by('nombre'),
+        'salidas_apoyo': Salida.objects.filter(importacion__estado='VALIDADO', anulado=False,
+            fecha__range=(periodo.cleaned_data['desde'], periodo.cleaned_data['hasta'])
+            ).select_related('importacion').order_by('fecha', 'hora') if periodo.is_valid() else [],
         'pendientes_alta': pendientes_alta,
         'descanso_publicacion_habilitada': settings.SISMOC_DESCANSO_PUBLICACION_HABILITADA,
         'totales': totales, 'filas_resumen': filas_resumen, 'salidas_por_confirmar': salidas_por_confirmar,
@@ -354,7 +360,11 @@ def situacion_dia(request):
     if datos['inicio'] > datos['fin']:
         return JsonResponse({'ok': False, 'errores': ['La fecha final debe ser igual o posterior a la inicial.']}, status=400)
     candidatas = Salida.objects.filter(importacion__estado='VALIDADO', anulado=False, fecha__range=(datos['inicio'], datos['fin'])).filter(Q(conductor_uno=datos['conductor']) | Q(conductor_dos=datos['conductor']))
-    tiene_viajes = any(s.cuenta_para_control for s in candidatas)
+    traspasos = Salida.objects.filter(importacion__estado='VALIDADO', anulado=False,
+        fecha__range=(datos['inicio'], datos['fin']), estado_operativo='REALIZADO')
+    tiene_viajes = any(s.cuenta_para_control for s in candidatas) or any(
+        datos['conductor'].pk in s.original.get('traspaso', {}).get('conductores', [])
+        for s in traspasos)
     if tiene_viajes:
         return JsonResponse({'ok': False, 'errores': ['El período incluye días con viajes confirmados. Revisa las fechas antes de registrar una situación.']}, status=400)
     try:
@@ -388,17 +398,34 @@ def exportar_calendario(request):
 @require_POST
 def resolver_salida(request, pk):
     decision = request.POST.get('decision')
-    if decision not in ('REALIZADO', 'CANCELADO'):
-        return JsonResponse({'ok': False, 'errores': ['Seleccione si la salida se realizó o fue cancelada.']}, status=400)
+    if decision not in ('REALIZADO', 'CANCELADO', 'TRASPASO'):
+        return JsonResponse({'ok': False, 'errores': ['Seleccione si salió, se canceló o traspasó pasajeros.']}, status=400)
     with transaction.atomic():
         salida = get_object_or_404(Salida.objects.select_for_update(), pk=pk, importacion__estado='VALIDADO')
         if salida.anulado:
             return JsonResponse({'ok': False, 'errores': ['El reporte original indica que esta salida está anulada.']}, status=400)
-        if decision == 'REALIZADO' and SituacionConductor.objects.filter(conductor_id__in=[salida.conductor_uno_id, salida.conductor_dos_id], activa=True, inicio__lte=salida.fecha, fin__gte=salida.fecha).exists():
+        if decision in ('REALIZADO', 'TRASPASO') and SituacionConductor.objects.filter(conductor_id__in=[salida.conductor_uno_id, salida.conductor_dos_id], activa=True, inicio__lte=salida.fecha, fin__gte=salida.fecha).exists():
             return JsonResponse({'ok': False, 'errores': ['Hay una situación registrada para un conductor en esta fecha. Revisa su configuración antes de confirmar la salida.']}, status=400)
-        if salida.estado_operativo != decision:
+        if decision == 'TRASPASO':
+            from .traspasos import validar_traspaso
+            try:
+                traspaso = validar_traspaso(salida, request.POST)
+            except ValueError as error:
+                return JsonResponse({'ok': False, 'errores': [str(error)]}, status=400)
+            anterior = salida.estado_control
+            salida.original = {**salida.original, 'traspaso': traspaso}
+            salida.estado_operativo = 'REALIZADO'
+            salida.save(update_fields=['original', 'estado_operativo'])
+            Auditoria.objects.create(responsable=request.user, importacion=salida.importacion,
+                mensaje=f'Fila {salida.fila}, {salida.fecha}: {anterior} → Traspaso al bus {traspaso["bus"]}. Motivo: {traspaso["motivo"]}; lugar: {traspaso["lugar"]}. Dos parejas reconocidas; reporte original conservado.')
+            return JsonResponse({'ok': True})
+        if salida.estado_operativo != decision or salida.original.get('traspaso'):
             anterior = salida.estado_control
             salida.estado_operativo = decision
-            salida.save(update_fields=['estado_operativo'])
+            if salida.original.get('traspaso'):
+                salida.original = {key: value for key, value in salida.original.items() if key != 'traspaso'}
+                salida.save(update_fields=['estado_operativo', 'original'])
+            else:
+                salida.save(update_fields=['estado_operativo'])
             Auditoria.objects.create(responsable=request.user, importacion=salida.importacion, mensaje=f'Fila {salida.fila}, {salida.fecha} {salida.hora}: {anterior} → {salida.estado_control}. Confirmación operativa; se conserva el reporte original.')
     return JsonResponse({'ok': True})

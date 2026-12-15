@@ -229,6 +229,23 @@ def calendario(inicio, fin, busqueda=''):
                 s.motivo_publicacion = motivo
         for cid in {s.conductor_uno_id, s.conductor_dos_id} - {None}:
             indice[(cid, s.fecha)].append(s)
+    from copy import copy
+    por_id = {s.pk: s for s in salidas}
+    conductores_por_id = {c.pk: c for c in conductores}
+    for s in salidas:
+        traspaso = s.original.get('traspaso')
+        if not traspaso or not s.cuenta_para_control:
+            continue
+        apoyo = por_id.get(traspaso.get('salida'))
+        for cid in traspaso.get('conductores', []):
+            if apoyo and apoyo.cuenta_para_control:
+                continue  # Ya cuenta la salida existente: nunca sumar dos viajes para el mismo servicio.
+            servicio = copy(s)
+            servicio.bus = traspaso['bus']
+            servicio.traspaso_apoyo = True
+            servicio.conductor_uno = conductores_por_id[traspaso['conductores'][0]]
+            servicio.conductor_dos = conductores_por_id[traspaso['conductores'][1]]
+            indice[(cid, s.fecha)].append(servicio)
     situaciones = defaultdict(dict)
     for s in SituacionConductor.objects.filter(activa=True, inicio__lte=fin, fin__gte=inicio):
         for d in dias:

@@ -12,6 +12,95 @@ from .services import calendario, confirmar, registrar_situacion, registrar_cond
 
 
 class ConductoresTests(TestCase):
+    def test_traspaso_manual_reconoce_ambas_parejas_sin_duplicar_pasajeros(self):
+        original = self.salida(16, original={'comercial': {'vendidos_primer_piso': 0, 'vendidos_segundo_piso': 0}})
+        catalogo = self.salida(17)
+        catalogo.fecha = self.fecha.replace(day=30)
+        catalogo.bus = 'CDD-207'
+        catalogo.save(update_fields=['fecha', 'bus'])
+        apoyo_dos = Conductor.objects.create(nombre='SEGUNDO CONDUCTOR APOYO')
+        confirmar(self.lote.pk, self.usuario)
+        respuesta = self.client.post(reverse('conductores_resolver_salida', args=[original.pk]), {
+            'decision': 'TRASPASO', 'bus_apoyo': 'CDD-207',
+            'conductor_uno_apoyo': self.c.pk, 'conductor_dos_apoyo': apoyo_dos.pk,
+            'motivo': 'Bus averiado', 'lugar': 'Cruce de Chilete',
+        })
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        filas = {f['conductor'].pk: f for f in calendario(self.fecha, self.fecha)[1]}
+        for conductor in (self.a, self.b, self.c, apoyo_dos):
+            self.assertEqual(filas[conductor.pk]['trayectos'], 1)
+            self.assertEqual(filas[conductor.pk]['pago_vueltas'], 10)
+        self.assertEqual(Salida.objects.count(), 2)
+        original.refresh_from_db()
+        self.assertEqual(original.original['traspaso']['bus'], 'CDD-207')
+        self.assertContains(self.client.get(reverse('conductores_control')), 'Traspaso')
+
+    def test_popup_ofrece_traspaso_sin_confirmar_una_salida_real(self):
+        self.salida(16, original={'comercial': {'vendidos_primer_piso': 0, 'vendidos_segundo_piso': 0}})
+        confirmar(self.lote.pk, self.usuario)
+        respuesta = self.client.get(reverse('conductores_control'))
+        self.assertContains(respuesta, 'Registrar traspaso')
+        self.assertContains(respuesta, 'Conductor original 1')
+        self.assertContains(respuesta, 'Conductor original 2')
+        self.assertContains(respuesta, 'cd-review-bus')
+        self.assertContains(respuesta, 'name="bus_apoyo"')
+        self.assertContains(respuesta, 'name="salida_apoyo"')
+        self.assertNotContains(respuesta, 'Asignación conservada. No suma trayectos ni pago hasta confirmar')
+        self.assertNotContains(respuesta, 'Horas informativas; no validan por sí solas el viaje.')
+
+    def test_traspaso_rechaza_apoyo_con_pasajeros_propios(self):
+        original = self.salida(16, original={'comercial': {'vendidos_primer_piso': 0, 'vendidos_segundo_piso': 0}})
+        apoyo_dos = Conductor.objects.create(nombre='SEGUNDO CONDUCTOR APOYO')
+        apoyo = self.salida(17, uno=self.c, dos=apoyo_dos, original={'comercial': {'vendidos_primer_piso': 1, 'vendidos_segundo_piso': 0}})
+        confirmar(self.lote.pk, self.usuario)
+        respuesta = self.client.post(reverse('conductores_resolver_salida', args=[original.pk]), {
+            'decision': 'TRASPASO', 'salida_apoyo': apoyo.pk,
+            'motivo': 'Avería', 'lugar': 'Chilete',
+        })
+        self.assertEqual(respuesta.status_code, 400)
+        original.refresh_from_db()
+        self.assertNotIn('traspaso', original.original)
+
+    def test_traspaso_manual_solo_acepta_placas_registradas(self):
+        original = self.salida(16, original={'comercial': {'vendidos_primer_piso': 0, 'vendidos_segundo_piso': 0}})
+        apoyo_dos = Conductor.objects.create(nombre='SEGUNDO CONDUCTOR APOYO')
+        registrada = self.salida(17)
+        registrada.bus = 'CDD-207'
+        registrada.save(update_fields=['bus'])
+        confirmar(self.lote.pk, self.usuario)
+        url = reverse('conductores_resolver_salida', args=[original.pk])
+        datos = {'decision': 'TRASPASO', 'bus_apoyo': 'PLACA-INVENTADA',
+                 'conductor_uno_apoyo': self.c.pk, 'conductor_dos_apoyo': apoyo_dos.pk,
+                 'motivo': 'Avería', 'lugar': 'Chilete'}
+        self.assertEqual(self.client.post(url, datos).status_code, 400)
+        original.refresh_from_db()
+        self.assertNotIn('traspaso', original.original)
+        self.assertEqual(self.client.post(url, {**datos, 'bus_apoyo': 'CDD-207'}).status_code, 200)
+        original.refresh_from_db()
+        self.assertEqual(original.original['traspaso']['bus'], 'CDD-207')
+
+    def test_traspaso_vincula_salida_existente_sin_duplicar_trayectos(self):
+        original = self.salida(16, original={'comercial': {'vendidos_primer_piso': 0, 'vendidos_segundo_piso': 0}})
+        apoyo_dos = Conductor.objects.create(nombre='SEGUNDO CONDUCTOR APOYO')
+        apoyo = self.salida(17, uno=self.c, dos=apoyo_dos,
+            original={'comercial': {'vendidos_primer_piso': 0, 'vendidos_segundo_piso': 0}})
+        apoyo.bus = 'CDD-207'
+        apoyo.save(update_fields=['bus'])
+        confirmar(self.lote.pk, self.usuario)
+        respuesta = self.client.post(reverse('conductores_resolver_salida', args=[original.pk]), {
+            'decision': 'TRASPASO', 'salida_apoyo': apoyo.pk,
+            'motivo': 'Avería', 'lugar': 'Chilete',
+        })
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        filas = {f['conductor'].pk: f for f in calendario(self.fecha, self.fecha)[1]}
+        self.assertEqual(filas[self.c.pk]['trayectos'], 1)
+        self.assertEqual(filas[apoyo_dos.pk]['trayectos'], 1)
+        self.assertEqual(filas[self.a.pk]['trayectos'], 1)
+        self.assertEqual(Salida.objects.count(), 2)
+        self.assertEqual(self.client.post(reverse('conductores_resolver_salida', args=[original.pk]),
+            {'decision': 'CANCELADO'}).status_code, 200)
+        self.assertEqual({f['conductor'].pk: f['trayectos'] for f in calendario(self.fecha, self.fecha)[1]}[self.c.pk], 0)
+
     def test_cero_ventas_no_genera_trayectos_ni_pago_y_se_conserva_asignacion(self):
         salida=self.salida(16, original={'comercial':{'vendidos_primer_piso':0,'vendidos_segundo_piso':0}})
         confirmar(self.lote.pk,self.usuario)
