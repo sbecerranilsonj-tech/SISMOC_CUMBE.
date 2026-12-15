@@ -1,88 +1,91 @@
-{% load static %}
-<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Asignación de roles · SISMOC</title>
-<link rel="stylesheet" href="{% static 'app.css' %}">
-<link rel="stylesheet" href="{% static 'horarios.css' %}?v=20261106-areas">
-<link rel="stylesheet" href="{% static 'alineacion.css' %}?v=20261115-1">
-{% include '_theme_head.html' %}
+{% extends 'index.html' %}{% load static %}
+{% block extra_head %}
 <style>
-.roles-tabla{width:100%;border-collapse:collapse}
-.roles-tabla th,.roles-tabla td{text-align:left;padding:10px;border-bottom:1px solid var(--ds-line,#e3e8e6);vertical-align:middle}
-.roles-tabla select{padding:7px;border-radius:8px;border:1px solid var(--ds-line,#cfd8d5)}
-.roles-acciones{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin-bottom:12px}
-.roles-acciones form{display:flex;gap:8px;align-items:end}
-.aviso-error{color:#b3261e}
+.roles-eyebrow{font-size:11px;letter-spacing:.16em;color:#9db4a8;font-weight:800}
+.roles-panel h1{font-size:30px;margin:8px 0 6px;color:#102a22}
+.roles-lead{color:#5b7268;font-size:14px;max-width:720px;line-height:1.55;margin:0 0 18px}
+.roles-bar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+.roles-bar-form{display:flex;gap:10px;align-items:end;flex:1;min-width:260px}
+.roles-bar-form label{flex:1;font-size:12.5px;font-weight:700;color:#33524a}
+.roles-bar-form input{width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px;background:#fff;color:#17302a}
+.roles-btn{height:42px;border:0;border-radius:11px;background:#e87400;color:#fff;font-weight:800;padding:0 20px;cursor:pointer;white-space:nowrap}
+.roles-tabla{width:100%;border-collapse:collapse;min-width:760px}
+.roles-tabla th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a9286;padding:11px 12px;border-bottom:1px solid #e2eae3}
+.roles-tabla td{padding:13px 12px;border-bottom:1px solid #eef3ee;font-size:14px;vertical-align:middle;color:#17302a}
+.roles-quien{display:flex;gap:11px;align-items:center}
+.roles-ava{width:38px;height:38px;border-radius:50%;background:#dcebe3;color:#14532d;display:grid;place-items:center;font-weight:800;font-size:11px;flex:0 0 38px}
+.roles-quien small{color:#81998c;display:block;font-size:12px}
+.roles-pill{display:inline-block;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700}
+.roles-pill.on{background:#e2f5e7;color:#146c3a}
+.roles-pill.off{background:#fdecec;color:#a33}
+.roles-pill.rol{background:#eaf2ff;color:#1d4ed8}
+.roles-pill.sup{background:#fff1e5;color:#9a4a00;border:1px solid #f0c9a3}
+.roles-sel{height:40px;border:1px solid #c9d8d0;border-radius:10px;padding:0 11px;font-weight:600;color:#17302a;background:#fff;min-width:190px}
+.roles-form{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.roles-protected{color:#81998c;font-size:12.5px;white-space:nowrap}
+.roles-note{margin-top:15px;background:#f4f8f5;border:1px solid #dbe5de;border-radius:12px;padding:12px 15px;font-size:13px;color:#4b655a;line-height:1.55}
 </style>
-</head>
-<body class="schedule-page">
-{% include '_solo_consulta_head.html' %}
-<main>
-<header class="schedule-heading">
-  <div>
-    <a class="schedule-back" href="{% url 'dashboard' %}">Volver al panel</a>
-    <h1>Asignación de roles</h1>
-    <p class="schedule-help">Cada cuenta del sistema trabaja con uno de los siete roles oficiales. Solo el Administrador del Sistema puede cambiarlos; una cuenta superusuario conserva acceso total y su rol no se modifica aquí.</p>
+{% endblock %}
+{% block workspace %}
+<div class="content-panel roles-panel">
+  <span class="roles-eyebrow">ADMINISTRACIÓN &amp; ROLES</span>
+  <h1>Asignación de roles</h1>
+  <p class="roles-lead">Asigna el rol de trabajo de cada cuenta entre los siete roles oficiales del sistema. Solo el Administrador del Sistema puede modificarlos.</p>
+
+  <div class="roles-bar">
+    <form class="roles-bar-form" method="get">
+      <label>Buscar cuenta
+        <input type="search" name="q" value="{{ busqueda }}" placeholder="Usuario, nombre o DNI">
+      </label>
+      <button class="roles-btn" type="submit">Buscar</button>
+    </form>
   </div>
-  {% include '_theme_toggle.html' %}
-</header>
 
-{% if messages %}
-  {% for mensaje in messages %}<p class="aviso{% if mensaje.tags == 'error' %} aviso-error{% endif %}" role="status">{{ mensaje }}</p>{% endfor %}
-{% endif %}
+  <div style="overflow-x:auto">
+    <table class="roles-tabla">
+      <thead>
+        <tr><th>Cuenta</th><th>DNI</th><th>Estado</th><th>Rol actual</th><th>Nuevo rol</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for cuenta in usuarios %}
+        <tr>
+          <td>
+            <div class="roles-quien">
+              <span class="roles-ava">{{ cuenta.nombre_corto|slice:":2"|upper }}</span>
+              <span><strong>{{ cuenta.username }}</strong>
+                <small>{{ cuenta.nombre_completo }}{% if cuenta.is_superuser %} · Superusuario{% elif cuenta.pk == request.user.pk %} · Tu cuenta{% endif %}</small>
+              </span>
+            </div>
+          </td>
+          <td>{{ cuenta.dni|default:'—' }}</td>
+          <td>{% if cuenta.is_active and cuenta.esta_activo %}<span class="roles-pill on">Activa</span>{% else %}<span class="roles-pill off">Desactivada</span>{% endif %}</td>
+          <td>
+            {% if cuenta.is_superuser %}<span class="roles-pill sup">Superusuario</span>
+            {% else %}<span class="roles-pill rol">{{ cuenta.get_rol_display }}</span>{% endif %}
+          </td>
+          <td>
+            <form class="roles-form" method="post">
+              {% csrf_token %}
+              <input type="hidden" name="usuario" value="{{ cuenta.pk }}">
+              <select class="roles-sel" name="rol" aria-label="Rol de {{ cuenta.username }}" {% if cuenta.is_superuser or cuenta.pk == request.user.pk %}disabled{% endif %}>
+                {% for valor, etiqueta in roles %}
+                  <option value="{{ valor }}" {% if valor == cuenta.rol %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+              </select>
+              {% if not cuenta.is_superuser and cuenta.pk != request.user.pk %}
+                <button class="roles-btn" type="submit">Asignar rol</button>
+              {% endif %}
+            </form>
+          </td>
+          <td>{% if cuenta.is_superuser or cuenta.pk == request.user.pk %}<span class="roles-protected">Protegida</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">No se encontraron cuentas con ese criterio.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
-<div class="roles-acciones">
-  <form method="get">
-    <label>Buscar cuenta
-      <input type="search" name="q" value="{{ busqueda }}" placeholder="Usuario, nombre o DNI">
-    </label>
-    <button class="schedule-primary" type="submit">Buscar</button>
-  </form>
+  <div class="roles-note">Las cuentas superusuario conservan acceso total y su rol no se modifica aquí. Tampoco podrás cambiar tu propio rol ni degradar a la única cuenta administradora. Las cuentas se crean en Administración de Django (`/admin/`) o con `createsuperuser`; esta pantalla solo cambia el rol de trabajo de cuentas existentes.</div>
 </div>
-
-<section class="schedule-layout">
-  <div class="schedule-list">
-    <h2>Cuentas y rol asignado</h2>
-    <div class="schedule-table">
-      <table class="roles-tabla">
-        <thead>
-          <tr><th>Cuenta</th><th>Nombre</th><th>DNI</th><th>Estado</th><th>Rol de trabajo</th><th></th></tr>
-        </thead>
-        <tbody>
-        {% for cuenta in usuarios %}
-          <tr>
-            <td><strong>{{ cuenta.username }}</strong>{% if cuenta.is_superuser %} <span class="status-pill pill-purple">Superusuario</span>{% endif %}</td>
-            <td>{{ cuenta.nombre_completo }}</td>
-            <td>{{ cuenta.dni|default:'—' }}</td>
-            <td>{% if cuenta.is_active and cuenta.esta_activo %}Activa{% else %}Desactivada{% endif %}</td>
-            <td>
-              <form method="post" style="display:flex;gap:8px;align-items:center">
-                {% csrf_token %}
-                <input type="hidden" name="usuario" value="{{ cuenta.pk }}">
-                <select name="rol" aria-label="Rol de {{ cuenta.username }}" {% if cuenta.is_superuser or cuenta.pk == request.user.pk %}disabled{% endif %}>
-                  {% for valor, etiqueta in roles %}
-                    <option value="{{ valor }}" {% if valor == cuenta.rol %}selected{% endif %}>{{ etiqueta }}</option>
-                  {% endfor %}
-                </select>
-                {% if not cuenta.is_superuser and cuenta.pk != request.user.pk %}
-                  <button class="schedule-primary" type="submit">Asignar rol</button>
-                {% endif %}
-              </form>
-            </td>
-            <td>{% if cuenta.pk == request.user.pk %}Tu cuenta{% endif %}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="6">No se encontraron cuentas con ese criterio.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="schedule-help">Las cuentas se crean en Administración de Django (`/admin/`) o con `createsuperuser`; esta pantalla solo cambia el rol de trabajo de cuentas existentes. Las cuentas superusuario siempre conservan acceso total, aunque aquí figuren con un rol.</p>
-  </div>
-</section>
-</main>
-</body>
-</html>
+{% endblock %}
