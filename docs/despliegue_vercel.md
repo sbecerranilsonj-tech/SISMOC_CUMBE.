@@ -127,6 +127,9 @@ aparte de la base real) y se comprobó:
   y `seed_demo --asistencias` aplicados. URL: <https://sismoc-demo.vercel.app>.
   Verificado: `/health/` responde `ok`, login de `demo.contadora` por HTTPS real y
   panel contable visible. Solo demo: Hobby no permite uso comercial.
+- Decisión del usuario (15/12/2026): seguir en Hobby **solo para pruebas durante unos
+  meses** con datos ficticios; la empresa decidirá después si paga Vercel Pro
+  (USD 20/mes) o un VPS. Mientras tanto no se migrarán datos reales a la demo.
 
 Fallos preexistentes detectados y corregidos el 15/12/2026 (no los introdujo esta
 adaptación): `puede_gestionar` rompía con usuarios simulados sin `is_active`;
