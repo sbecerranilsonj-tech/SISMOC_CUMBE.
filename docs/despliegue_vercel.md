@@ -130,6 +130,9 @@ aparte de la base real) y se comprobó:
 - Decisión del usuario (15/12/2026): seguir en Hobby **solo para pruebas durante unos
   meses** con datos ficticios; la empresa decidirá después si paga Vercel Pro
   (USD 20/mes) o un VPS. Mientras tanto no se migrarán datos reales a la demo.
+- Rendimiento del filtro de asistencia (15/12/2026): con Session Pooler tardaba
+  3.7–7.1 s por rango; al fijar la región `gru1` en `vercel.json` y cambiar
+  `DATABASE_URL` al **Transaction Pooler (6543)**, bajó a 0.7–1.6 s por rango.
 
 Fallos preexistentes detectados y corregidos el 15/12/2026 (no los introdujo esta
 adaptación): `puede_gestionar` rompía con usuarios simulados sin `is_active`;
