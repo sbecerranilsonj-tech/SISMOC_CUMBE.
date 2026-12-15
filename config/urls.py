@@ -22,6 +22,7 @@ from asistencia import views_horarios
 from asistencia import views_personal
 from asistencia import views_reglas
 from core.views_prototipos import prototipos_iq2
+from core.views_roles import roles_asignacion
 from bancos import views as bancos_views
 from conductores import views as conductores_views
 from conductores.revision_periodo import revision_periodo
@@ -71,6 +72,7 @@ urlpatterns = [
     path("login/", login_view, name="login"),
     path("logout/", logout_view, name="logout"),
     path("mi-cuenta/credenciales/", cambiar_credenciales, name="cambiar_credenciales"),
+    path("administracion/roles/", roles_asignacion, name="roles_asignacion"),
     path("asistencia/jornada/<int:resumen_id>/", asistencia_views.accion_jornada, name="accion_jornada"),
     path("asistencia/marcacion/<int:marcacion_id>/asociar/", asistencia_views.asociar_marcacion, name="asociar_marcacion"),
     path("asistencia/exportar/", asistencia_views.exportar_asistencia, name="exportar_asistencia"),

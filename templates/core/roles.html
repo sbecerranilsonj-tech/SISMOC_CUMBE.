@@ -1,0 +1,88 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asignación de roles · SISMOC</title>
+<link rel="stylesheet" href="{% static 'app.css' %}">
+<link rel="stylesheet" href="{% static 'horarios.css' %}?v=20261106-areas">
+<link rel="stylesheet" href="{% static 'alineacion.css' %}?v=20261115-1">
+{% include '_theme_head.html' %}
+<style>
+.roles-tabla{width:100%;border-collapse:collapse}
+.roles-tabla th,.roles-tabla td{text-align:left;padding:10px;border-bottom:1px solid var(--ds-line,#e3e8e6);vertical-align:middle}
+.roles-tabla select{padding:7px;border-radius:8px;border:1px solid var(--ds-line,#cfd8d5)}
+.roles-acciones{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin-bottom:12px}
+.roles-acciones form{display:flex;gap:8px;align-items:end}
+.aviso-error{color:#b3261e}
+</style>
+</head>
+<body class="schedule-page">
+{% include '_solo_consulta_head.html' %}
+<main>
+<header class="schedule-heading">
+  <div>
+    <a class="schedule-back" href="{% url 'dashboard' %}">Volver al panel</a>
+    <h1>Asignación de roles</h1>
+    <p class="schedule-help">Cada cuenta del sistema trabaja con uno de los siete roles oficiales. Solo el Administrador del Sistema puede cambiarlos; una cuenta superusuario conserva acceso total y su rol no se modifica aquí.</p>
+  </div>
+  {% include '_theme_toggle.html' %}
+</header>
+
+{% if messages %}
+  {% for mensaje in messages %}<p class="aviso{% if mensaje.tags == 'error' %} aviso-error{% endif %}" role="status">{{ mensaje }}</p>{% endfor %}
+{% endif %}
+
+<div class="roles-acciones">
+  <form method="get">
+    <label>Buscar cuenta
+      <input type="search" name="q" value="{{ busqueda }}" placeholder="Usuario, nombre o DNI">
+    </label>
+    <button class="schedule-primary" type="submit">Buscar</button>
+  </form>
+</div>
+
+<section class="schedule-layout">
+  <div class="schedule-list">
+    <h2>Cuentas y rol asignado</h2>
+    <div class="schedule-table">
+      <table class="roles-tabla">
+        <thead>
+          <tr><th>Cuenta</th><th>Nombre</th><th>DNI</th><th>Estado</th><th>Rol de trabajo</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for cuenta in usuarios %}
+          <tr>
+            <td><strong>{{ cuenta.username }}</strong>{% if cuenta.is_superuser %} <span class="status-pill pill-purple">Superusuario</span>{% endif %}</td>
+            <td>{{ cuenta.nombre_completo }}</td>
+            <td>{{ cuenta.dni|default:'—' }}</td>
+            <td>{% if cuenta.is_active and cuenta.esta_activo %}Activa{% else %}Desactivada{% endif %}</td>
+            <td>
+              <form method="post" style="display:flex;gap:8px;align-items:center">
+                {% csrf_token %}
+                <input type="hidden" name="usuario" value="{{ cuenta.pk }}">
+                <select name="rol" aria-label="Rol de {{ cuenta.username }}" {% if cuenta.is_superuser or cuenta.pk == request.user.pk %}disabled{% endif %}>
+                  {% for valor, etiqueta in roles %}
+                    <option value="{{ valor }}" {% if valor == cuenta.rol %}selected{% endif %}>{{ etiqueta }}</option>
+                  {% endfor %}
+                </select>
+                {% if not cuenta.is_superuser and cuenta.pk != request.user.pk %}
+                  <button class="schedule-primary" type="submit">Asignar rol</button>
+                {% endif %}
+              </form>
+            </td>
+            <td>{% if cuenta.pk == request.user.pk %}Tu cuenta{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">No se encontraron cuentas con ese criterio.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="schedule-help">Las cuentas se crean en Administración de Django (`/admin/`) o con `createsuperuser`; esta pantalla solo cambia el rol de trabajo de cuentas existentes. Las cuentas superusuario siempre conservan acceso total, aunque aquí figuren con un rol.</p>
+  </div>
+</section>
+</main>
+</body>
+</html>
