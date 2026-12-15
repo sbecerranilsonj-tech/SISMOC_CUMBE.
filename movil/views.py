@@ -263,6 +263,10 @@ def snapshot(p):
         'viajes': [datos_viaje(x, p, cache) for x in operaciones],
         'resumen': resumen,
         'comision_actual':Comision.objects.filter(perfil=p,desde__lte=timezone.now(),hasta__gte=timezone.now()).exists(),
+        'comisiones':[{'id':c.pk,'desde':c.desde.astimezone(PERU).strftime('%d/%m/%Y %H:%M'),
+                      'hasta':c.hasta.astimezone(PERU).strftime('%d/%m/%Y %H:%M'),'motivo':c.motivo,
+                      'vigente':c.desde<=timezone.now()<=c.hasta}
+                     for c in Comision.objects.filter(perfil=p,hasta__gte=timezone.now()).order_by('desde')[:40]],
         'ausencia_hoy':Solicitud.objects.filter(perfil=p,estado='APROBADO',tipo__in=['PERMISO','VACACIONES'],desde__lte=timezone.now().astimezone(PERU).date(),hasta__gte=timezone.now().astimezone(PERU).date()).exists(),
         'pagos': pagos, 'avisos': list(Aviso.objects.filter(perfil=p).order_by('-creado')[:50].values('id', 'texto', 'creado', 'leido')),
         'avisos_validacion': validaciones,

@@ -19,10 +19,138 @@
 
 .bus-pendiente{border-left:4px solid #f59e0b;background:#fff8e6}.bus-descanso-rojo{border-left-color:#dc2626;background:#fff5f5}.bus-descanso-rojo>strong{color:#b91c1c}.bus-pendiente-cabecera{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.cd-button-pequeno{padding:6px 10px;font-size:.76rem}.bus-trip-aviso{display:block;font-size:.72rem;font-weight:700;color:#b45309;background:#fff7e6;border-radius:6px;padding:4px 7px}.bus-chip-pendiente{display:inline-block;margin-top:6px;font-size:.75rem;font-weight:700;color:#b45309;background:#fff7e6;border:1px solid #fcd9a4;border-radius:999px;padding:4px 10px}
 
-.bus-manifiesto{margin:18px 0;padding:16px;border:1px solid var(--border-color,#d8e1e4);border-radius:12px}
-.bus-manifiesto .cd-form{display:grid;gap:12px}
-.bus-manifiesto .cd-scroll{max-height:320px;overflow:auto}
-.bus-manifiesto td{vertical-align:top}
-.bus-manifiesto-pisos{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.bus-manifiesto-pisos p{grid-column:1/-1;margin:0}
-@media(max-width:600px){.bus-manifiesto-pisos{grid-template-columns:1fr}}
+.bus-manifiesto{display:flex;flex-direction:column;width:min(720px,94vw);max-height:min(88vh,860px);margin:auto;padding:0;border:1px solid var(--border-color,#d8e1e4);border-radius:24px;background:var(--bg-card,#fff);color:var(--text-main,#192d33);overflow:hidden;box-shadow:0 24px 60px #0b1c2333}
+.bus-manifiesto::backdrop{background:#0b1c23a6}
+.bus-manifiesto-cabecera{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin:0;padding:22px 26px 18px;border-bottom:1px solid var(--border-color,#e6ecee)}
+.bus-manifiesto-cabecera h2{margin:5px 0 0;font-size:1.3rem;line-height:1.25}
+.bus-manifiesto .bus-manifiesto-form{display:grid;flex:1;gap:18px;min-height:0;margin:0;padding:22px 26px 24px;overflow:auto}
+.bus-manifiesto [hidden]{display:none!important}
+.bus-manifiesto-archivo{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--border-color,#dce5e7);border-radius:16px;background:var(--bg-body,#f6f8f8)}
+.bus-manifiesto-archivo-icono{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:12px;background:#d7782614;color:#b45f16}
+.bus-manifiesto-archivo-icono svg{width:22px;height:22px}
+.bus-manifiesto-archivo-datos{display:grid;gap:5px;min-width:0}
+.bus-manifiesto-archivo-datos strong{overflow:hidden;font-size:.92rem;text-overflow:ellipsis;white-space:nowrap}
+.bus-manifiesto-cambiar{flex:0 0 auto;align-self:center;margin-left:auto}
+.bus-manifiesto-estado{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--text-muted,#657184);line-height:1.4}
+.bus-manifiesto-punto{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#9aa8ae}
+.bus-manifiesto-estado[data-tono=leyendo]{color:#b45f16}
+.bus-manifiesto-estado[data-tono=leyendo] .bus-manifiesto-punto{background:#d77826}
+.bus-manifiesto-estado[data-tono=ok]{color:#13805f}
+.bus-manifiesto-estado[data-tono=ok] .bus-manifiesto-punto{background:#16a34a}
+.bus-manifiesto-estado[data-tono=aviso]{color:#b45309}
+.bus-manifiesto-estado[data-tono=aviso] .bus-manifiesto-punto{background:#f59e0b}
+.bus-manifiesto-estado[data-tono=error]{color:#b42318}
+.bus-manifiesto-estado[data-tono=error] .bus-manifiesto-punto{background:#dc2626}
+.bus-manifiesto-cargando{display:flex;align-items:center;gap:16px;padding:18px;border:1px solid #d7782650;border-radius:16px;background:#fff8f0}
+.bus-manifiesto-cargando div{display:grid;gap:4px}
+.bus-manifiesto-cargando strong{font-size:.92rem}
+.bus-manifiesto-cargando span{font-size:.78rem;color:#7a6653}
+.bus-manifiesto-spinner{flex:0 0 26px;width:26px;height:26px;border:3px solid #d7782633;border-top-color:#d77826;border-radius:50%;animation:bus-girar .8s linear infinite}
+@keyframes bus-girar{to{transform:rotate(360deg)}}
+.bus-manifiesto-metricas{display:grid;grid-template-columns:auto auto 1fr;gap:12px;align-items:center}
+.bus-manifiesto-metrica{display:grid;gap:2px;padding:12px 18px;border:1px solid var(--border-color,#e3eaec);border-radius:14px;background:var(--bg-body,#f3f6f6)}
+.bus-manifiesto-metrica span{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted,#657184)}
+.bus-manifiesto-metrica strong{font-size:1.5rem;line-height:1.1}
+.bus-manifiesto-coincide{margin:0;font-size:.82rem;font-weight:600;color:#13805f}
+.bus-manifiesto-vacios{margin:0;font-size:.82rem;color:var(--text-muted,#657184)}
+.bus-manifiesto-pisos:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;border:1px solid #d7782640;border-radius:16px;background:#fff8f0}
+.bus-manifiesto-pisos>p{grid-column:1/-1;margin:0;font-size:.82rem;color:#7a5a3a}
+.bus-manifiesto-pisos label{display:grid;gap:6px;font-size:.82rem;font-weight:650}
+.bus-manifiesto-pisos input{box-sizing:border-box;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border-color,#d8e1e4);border-radius:10px;background:#fff;font:inherit}
+.bus-manifiesto-correcciones:not([hidden]){display:grid;gap:10px;padding:16px;border:1px solid #f0b27a;border-radius:14px;background:#fff7ed}
+.bus-manifiesto-correcciones h3{margin:0;font-size:.95rem}
+.bus-manifiesto-correcciones>p{margin:0;font-size:.8rem;color:#8a5a2b}
+.bus-manifiesto-campos{display:grid;gap:12px}
+.bus-manifiesto-campos label{display:grid;gap:6px;font-size:.84rem;font-weight:600}
+.bus-manifiesto-campos input{box-sizing:border-box;width:100%;min-height:44px;padding:0 12px;border:1px solid #e2c4a2;border-radius:10px;background:#fff;font:inherit}
+.bus-manifiesto-detalle{padding:14px 16px;border:1px solid var(--border-color,#e3eaec);border-radius:14px;background:var(--bg-card,#fff)}
+.bus-manifiesto-detalle summary{font-size:.86rem;font-weight:650;color:#b45f16;cursor:pointer}
+.bus-manifiesto-detalle .cd-scroll{max-height:300px;margin-top:12px;overflow:auto}
+.bus-manifiesto table{width:100%;border-collapse:collapse;font-size:.82rem}
+.bus-manifiesto th{padding:8px 10px;border-bottom:1px solid var(--border-color,#e3eaec);font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;text-align:left;color:var(--text-muted,#657184)}
+.bus-manifiesto td{padding:8px 10px;border-bottom:1px solid #f0f4f5;vertical-align:top}
+.bus-manifiesto-pie{position:sticky;bottom:-24px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px -26px -24px;padding:14px 26px;border-top:1px solid var(--border-color,#e6ecee);background:var(--bg-card,#fff)}
+.bus-manifiesto-pie .cd-button{min-height:46px}
+@media(max-width:600px){.bus-manifiesto{max-height:92vh;border-radius:18px}.bus-manifiesto-cabecera{padding:18px 18px 14px}.bus-manifiesto .bus-manifiesto-form{padding:16px 18px 20px}.bus-manifiesto-metricas{grid-template-columns:1fr 1fr}.bus-manifiesto-coincide{grid-column:1/-1}.bus-manifiesto .bus-manifiesto-pisos:not([hidden]){grid-template-columns:1fr}.bus-manifiesto-archivo{flex-wrap:wrap}.bus-manifiesto-cambiar{width:100%;margin-left:0}.bus-manifiesto-pie{flex-direction:column;align-items:stretch;margin:4px -18px -20px;padding:14px 18px}.bus-manifiesto-pie .cd-button{width:100%}}
+@media(prefers-reduced-motion:reduce){.bus-manifiesto-spinner{animation:none}}
+
+/* Revisión del manifiesto: jerarquía compacta y lista independiente. */
+.bus-manifiesto{border-radius:18px}
+.bus-manifiesto:not([open]){display:none}
+.bus-manifiesto-lista:not([open]){display:none}
+.bus-manifiesto-cabecera{padding:22px 26px 18px}
+.bus-manifiesto-cabecera .cd-muted{font-size:.72rem;font-weight:750;letter-spacing:.08em;color:#a85018}
+.bus-manifiesto .bus-manifiesto-form{gap:0;padding:20px 26px 0}
+.bus-manifiesto-archivo{gap:13px;padding:13px;border-radius:11px}
+.bus-manifiesto-archivo-icono{flex-basis:40px;height:40px;border-radius:9px}
+.bus-manifiesto-archivo-datos{flex:1}
+.bus-manifiesto-cambiar{margin-left:0}
+.bus-manifiesto [data-manifiesto-previa]:not([hidden]){display:grid;gap:14px;margin-top:16px}
+.bus-manifiesto-metricas{grid-template-columns:1fr 1fr;gap:11px}
+.bus-manifiesto-metrica{padding:13px 16px;border-radius:11px;background:var(--bg-card,#fff)}
+.bus-manifiesto-metrica strong{font-size:1.7rem;font-variant-numeric:tabular-nums}
+.bus-manifiesto-coincide{grid-column:1/-1;padding:11px 13px;border-radius:9px;background:#eaf6ef;color:#216645}
+.bus-manifiesto-coincide:not(:empty)::before{content:"✓";margin-right:9px;font-weight:800}
+.bus-manifiesto-coincide[data-coincide=false]{background:#fff1e5;color:#8b4a18}
+.bus-manifiesto-coincide[data-coincide=false]::before{content:"!"}
+.bus-manifiesto-vacios{margin:-2px 2px 2px}
+.bus-manifiesto-correcciones:not([hidden]){gap:12px;padding:16px;border:1px solid #f0ca9f;border-radius:11px;background:#fff9f2}
+.bus-manifiesto-correcciones h3{font-size:1rem}
+.bus-manifiesto-correcciones>p{color:#725b46}
+.bus-manifiesto-campos{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.bus-manifiesto-campos input{border-color:#d8e0e5}
+.bus-manifiesto-ver{display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px 15px;border:1px solid var(--border-color,#d8e1e7);border-radius:9px;background:var(--bg-card,#fff);color:#a75018;font:inherit;font-size:.85rem;font-weight:750;text-align:left;cursor:pointer}
+.bus-manifiesto-ver:hover{background:#fff6ee}
+.bus-manifiesto-ver:focus-visible,.bus-manifiesto-lista button:focus-visible{outline:3px solid #d77826;outline-offset:2px}
+.bus-manifiesto-pie{margin:2px -26px 0}
+.bus-manifiesto-lista{width:min(680px,94vw);max-height:80vh;margin:auto;padding:0;border:1px solid var(--border-color,#d8e1e7);border-radius:15px;background:var(--bg-card,#fff);color:var(--text-main,#192d33);overflow:hidden;box-shadow:0 20px 50px #0b1c2333}
+.bus-manifiesto-lista[open]{display:flex;flex-direction:column}
+.bus-manifiesto-lista::backdrop{background:#0b1c23b8}
+.bus-manifiesto-lista-cabecera{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:18px 20px;border-bottom:1px solid var(--border-color,#e8eef0)}
+.bus-manifiesto-lista-cabecera h2{margin:0;font-size:1.15rem}
+.bus-manifiesto-lista-cabecera p{margin:4px 0 0;color:var(--text-muted,#64737e);font-size:.82rem;overflow-wrap:anywhere}
+.bus-manifiesto-lista-tabla{min-height:0;overflow:auto;padding:12px 20px 20px}
+.bus-manifiesto-lista table{width:100%;border-collapse:collapse;font-size:.82rem}
+.bus-manifiesto-lista th,.bus-manifiesto-lista td{padding:11px;text-align:left;border-bottom:1px solid var(--border-color,#edf0f2);white-space:nowrap}
+.bus-manifiesto-lista th{font-size:.72rem;color:var(--text-muted,#64737e);background:var(--bg-body,#f4f7f8)}
+@media(max-width:600px){.bus-manifiesto .bus-manifiesto-form{padding:16px 18px 0}.bus-manifiesto-archivo-datos{flex-basis:calc(100% - 55px)}.bus-manifiesto-cambiar{width:auto;margin-left:55px}.bus-manifiesto-campos{grid-template-columns:1fr}.bus-manifiesto-pie{margin:2px -18px 0}.bus-manifiesto-lista-tabla{padding:12px}.bus-manifiesto-lista-cabecera{padding:16px}}
+.bus-manifiesto-cargando:not([hidden]){display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:14px;row-gap:16px;align-items:center;margin-top:18px;padding:20px;border-color:#efcfa9;border-radius:12px;background:#fffaf4}
+.bus-manifiesto-cargando .bus-manifiesto-spinner{width:34px;height:34px}
+.bus-manifiesto-cargando strong{font-size:1rem}
+.bus-manifiesto-cargando div span{color:#715944;font-size:.82rem}
+.bus-manifiesto-progreso{grid-column:1/-1;height:5px;border-radius:9px;background:#f3e1cf;overflow:hidden}
+.bus-manifiesto-progreso span{display:block;width:38%;height:100%;border-radius:9px;background:#d77826;animation:bus-lectura 1.7s ease-in-out infinite alternate}
+.bus-manifiesto-cargando small{grid-column:1/-1;margin-top:-7px;color:#63594d;font-size:.78rem}
+@keyframes bus-lectura{to{transform:translateX(155%)}}
+.bus-manifiesto-estado[data-tono=error]{align-items:flex-start;max-width:100%;color:#a04438;overflow-wrap:anywhere}
+.bus-manifiesto-archivo:has(.bus-manifiesto-estado[data-tono=error]:not([hidden])){border-color:#edc7c0;background:#fff7f5}
+@media(prefers-reduced-motion:reduce){.bus-manifiesto-progreso span{animation:none}}
+.bus-manifiesto{width:min(820px,94vw)}
+.bus-manifiesto .bus-manifiesto-form:has([data-manifiesto-previa][hidden]){min-height:280px;align-content:start}
+.bus-manifiesto-lista{width:min(1100px,calc(100vw - 48px));max-height:calc(100dvh - 48px)}
+.bus-manifiesto-lista-cabecera{flex:none}
+.bus-manifiesto-lista-tabla{overflow:auto}
+.bus-manifiesto-lista table{min-width:810px}
+.bus-manifiesto-lista td:nth-child(2){min-width:250px}
+.bus-manifiesto-lista td:last-child{min-width:190px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.bus-manifiesto .bus-manifiesto-form:has([data-manifiesto-previa][hidden]){min-height:250px}.bus-manifiesto-lista{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}}
+.bus-manifiesto-diferencias-viaje,.bus-manifiesto-revision{padding:16px;border:1px solid #efd0a9;border-radius:11px;background:#fffaf4}
+.bus-manifiesto-diferencias-viaje h3,.bus-manifiesto-revision h3{margin:0 0 5px;font-size:1rem}
+.bus-manifiesto-diferencias-viaje p,.bus-manifiesto-revision p{margin:0 0 13px;color:#725b46;font-size:.82rem}
+.bus-manifiesto-diferencias-viaje>div,.bus-manifiesto-revision-lista{display:grid;gap:9px;max-height:310px;overflow:auto}
+.bus-manifiesto-diferencias-viaje>div>div,.bus-manifiesto-revision-fila{padding:13px;border:1px solid #e7e1db;border-radius:9px;background:var(--bg-card,#fff)}
+.bus-manifiesto-revision-fila h4,.bus-manifiesto-diferencias-viaje h4{margin:0 0 8px;font-size:.86rem}
+.bus-manifiesto-revision-valores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bus-manifiesto-revision-valores>div{min-width:0;padding:10px;border:1px solid var(--border-color,#e0e7eb);border-radius:8px;background:var(--bg-body,#f8fafb)}
+.bus-manifiesto-revision-valores small{display:block;margin-bottom:4px;color:var(--text-muted,#617280);font-size:.68rem;font-weight:750}
+.bus-manifiesto-revision-valores strong{display:block;overflow-wrap:anywhere;font-size:.83rem}
+.bus-manifiesto-revision-opciones{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.bus-manifiesto-revision-opciones label{display:inline-flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid var(--border-color,#d9e3e8);border-radius:8px;cursor:pointer;font-size:.75rem;font-weight:700}
+.bus-manifiesto .bus-manifiesto-form .bus-manifiesto-revision-opciones label{flex-direction:row}
+.bus-manifiesto .bus-manifiesto-form .bus-manifiesto-revision-opciones input[type=radio]{flex:none;width:16px;height:16px;min-height:0;margin:0;padding:0}
+.bus-manifiesto-revision-opciones label:has(input:checked){border-color:#d77826;background:#fff0e3;color:#a54b14}
+.bus-manifiesto-revision-opciones input{accent-color:#d77826}
+.bus-manifiesto-revision-manual:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.bus-manifiesto-revision-manual label{display:grid;gap:5px;font-size:.75rem;font-weight:700}
+.bus-manifiesto-revision-manual input{min-width:0;width:100%;min-height:40px;padding:8px;border:1px solid var(--border-color,#d9e3e8);border-radius:8px;background:var(--bg-card,#fff);color:var(--text-main,#172635)}
+@media(max-width:600px){.bus-manifiesto-revision-valores,.bus-manifiesto-revision-manual:not([hidden]){grid-template-columns:1fr}}

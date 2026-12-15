@@ -1,25 +1,81 @@
-<section class="bus-manifiesto" aria-label="Manifiesto PDF">
-  <form method="post" enctype="multipart/form-data" class="cd-form" data-manifiesto-form data-confirmada="{% if config_bus.confirmada %}true{% else %}false{% endif %}">
+<dialog class="bus-layout-dialog bus-manifiesto" data-manifiesto-dialog aria-labelledby="manifiesto-titulo">
+  <header class="bus-popup-header bus-manifiesto-cabecera">
+    <div>
+      <span class="cd-muted">CARGA DE PASAJEROS · PDF</span>
+      <h2 id="manifiesto-titulo">Revisar manifiesto</h2>
+    </div>
+    <button type="button" class="cd-button cd-secondary" data-manifiesto-cerrar>Cerrar</button>
+  </header>
+  <form method="post" enctype="multipart/form-data" class="cd-form bus-manifiesto-form" data-manifiesto-form data-confirmada="{% if config_bus.confirmada %}true{% else %}false{% endif %}">
     {% csrf_token %}
-    <input type="hidden" name="accion" value="pasajeros_pdf" data-manifiesto-accion>
+    <input type="hidden" name="accion" value="pasajeros_pdf">
+    <input type="hidden" name="huella_anteriores" data-manifiesto-huella>
     <input type="hidden" name="salida" value="{{ salida_bus.pk }}">
     <input type="hidden" name="desde" value="{{ desde|date:'Y-m-d' }}">
     <input type="hidden" name="hasta" value="{{ hasta|date:'Y-m-d' }}">
-    <label>Manifiesto PDF
-      <input type="file" name="archivo" accept=".pdf,application/pdf" required data-manifiesto-archivo>
-    </label>
-    <button type="button" class="cd-button cd-secondary" data-manifiesto-revisar>Revisar manifiesto</button>
-    <p class="cd-muted" role="status" aria-live="polite" data-manifiesto-estado>Primero compara el PDF con la fecha, ruta, placa y conductores de este viaje.</p>
+    <input type="file" name="archivo" accept=".pdf,application/pdf" required hidden data-manifiesto-archivo aria-label="Manifiesto PDF">
+
+    <div class="bus-manifiesto-archivo">
+      <span class="bus-manifiesto-archivo-icono" aria-hidden="true"><svg class="ui-icon"><use href="#icon-file"></use></svg></span>
+      <div class="bus-manifiesto-archivo-datos">
+        <strong data-manifiesto-nombre>Sin archivo seleccionado</strong>
+        <span class="bus-manifiesto-estado" data-manifiesto-estado-caja data-tono="neutro">
+          <span class="bus-manifiesto-punto" aria-hidden="true"></span>
+          <span data-manifiesto-estado role="status" aria-live="polite">Selecciona un PDF para revisarlo.</span>
+        </span>
+      </div>
+      <button type="button" class="cd-button cd-secondary bus-manifiesto-cambiar" data-manifiesto-cambiar>Cambiar PDF</button>
+    </div>
+
+    <div class="bus-manifiesto-cargando" data-manifiesto-cargando role="status" aria-live="polite" hidden>
+      <span class="bus-manifiesto-spinner" aria-hidden="true"></span>
+      <div>
+        <strong>Analizando el manifiesto…</strong>
+        <span>Comprobando el viaje y leyendo los pasajeros del PDF.</span>
+      </div>
+      <span class="bus-manifiesto-progreso" aria-hidden="true"><span></span></span>
+      <small>Nada se guardará hasta que confirmes la revisión.</small>
+    </div>
+
     <div data-manifiesto-previa hidden>
-      <p data-manifiesto-resumen></p>
-      <p class="cd-muted" data-manifiesto-vacios></p>
-      <div class="bus-manifiesto-pisos" data-manifiesto-pisos>
-        <p>El PDF no identifica los pisos. Confirma la cantidad de asientos de cada piso (numeración continua).</p>
+      <div class="bus-manifiesto-metricas">
+        <div class="bus-manifiesto-metrica"><span>Pasajeros</span><strong data-manifiesto-ocupados>—</strong></div>
+        <div class="bus-manifiesto-metrica"><span>Asientos</span><strong data-manifiesto-capacidad>—</strong></div>
+        <p class="bus-manifiesto-coincide" data-manifiesto-resumen></p>
+      </div>
+      <p class="bus-manifiesto-vacios" data-manifiesto-vacios></p>
+      <section class="bus-manifiesto-diferencias-viaje" data-manifiesto-diferencias-viaje hidden>
+        <h3>El PDF no coincide con la programación</h3>
+        <p>Compara los datos; para cambiarlos usa «Editar viaje» fuera de esta ventana. No se actualizará la programación desde el PDF.</p>
+        <div data-manifiesto-cambios-viaje></div>
+      </section>
+      <section class="bus-manifiesto-revision" data-manifiesto-revision hidden>
+        <h3>Comparar pasajeros anteriores y nuevos</h3>
+        <p>Elige qué se queda en cada asiento. También revisa los pasajeros que ya no aparecen en el PDF.</p>
+        <div class="bus-manifiesto-revision-lista" data-manifiesto-revision-lista></div>
+      </section>
+      <div class="bus-manifiesto-pisos" data-manifiesto-pisos hidden>
+        <p>El PDF no indica los pisos. Confirma cuántos asientos hay en cada uno; la numeración es continua.</p>
         <label>Asientos piso 1<input type="number" min="1" max="100" name="piso1" value="{{ config_bus.piso1 }}" data-piso1></label>
         <label>Asientos piso 2<input type="number" min="0" max="100" name="piso2" value="{{ config_bus.piso2 }}" data-piso2></label>
       </div>
-      <div class="cd-scroll"><table class="cd-table"><thead><tr><th>Asiento</th><th>Pasajero</th><th>Documento</th><th>Boleto</th><th>Observación</th></tr></thead><tbody data-manifiesto-filas></tbody></table></div>
-      <button type="submit" class="cd-button">Confirmar y guardar pasajeros</button>
+      <div class="bus-manifiesto-correcciones" data-manifiesto-correcciones hidden>
+        <h3>Observaciones por corregir</h3>
+        <p>Hay anotaciones ilegibles en el PDF. Escríbelas antes de confirmar.</p>
+        <div class="bus-manifiesto-campos" data-manifiesto-campos></div>
+      </div>
+      <button type="button" class="bus-manifiesto-ver" data-manifiesto-ver>Ver pasajeros del PDF <span aria-hidden="true">↗</span></button>
+      <div class="bus-manifiesto-pie">
+        <span class="cd-muted">Nada se guarda hasta confirmar.</span>
+        <button type="submit" class="cd-button" data-manifiesto-confirmar>Confirmar y guardar pasajeros</button>
+      </div>
     </div>
   </form>
-</section>
+</dialog>
+<dialog class="bus-manifiesto-lista" data-manifiesto-lista aria-labelledby="manifiesto-lista-titulo">
+  <header class="bus-manifiesto-lista-cabecera">
+    <div><h2 id="manifiesto-lista-titulo">Pasajeros del PDF</h2><p data-manifiesto-lista-total></p></div>
+    <button type="button" class="cd-button cd-secondary" data-manifiesto-lista-cerrar>Cerrar</button>
+  </header>
+  <div class="bus-manifiesto-lista-tabla"><table class="cd-table"><thead><tr><th>Asiento</th><th>Pasajero</th><th>Documento</th><th>Boleto</th><th>Observación</th></tr></thead><tbody data-manifiesto-filas></tbody></table></div>
+</dialog>

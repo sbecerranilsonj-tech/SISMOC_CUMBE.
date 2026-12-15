@@ -83,6 +83,52 @@ class PanelOperativoTests(TestCase):
         self.assertEqual(comision.hasta.astimezone(zona).minute, 59)
         self.assertContains(respuesta, 'type="date" name="desde"')
 
+    def test_comision_acepta_horas_opcionales_y_las_muestra(self):
+        from datetime import date
+        _, perfil = self.gestor()
+        dia = date.today()
+        respuesta = self.client.post('/movil/', {
+            'accion': 'comision', 'perfil': str(perfil.pk),
+            'desde': str(dia), 'hasta': str(dia),
+            'hora_desde': '08:30', 'hora_hasta': '17:45',
+            'motivo': 'Visita a otra sede',
+        })
+        zona = timezone.get_current_timezone()
+        comision = Comision.objects.get()
+        self.assertEqual(comision.desde.astimezone(zona).strftime('%H:%M'), '08:30')
+        self.assertEqual(comision.hasta.astimezone(zona).strftime('%H:%M'), '17:45')
+        self.assertContains(respuesta, 'name="hora_desde"')
+        self.assertContains(respuesta, 'name="hora_hasta"')
+        self.assertContains(respuesta, '08:30')
+        self.assertContains(respuesta, '17:45')
+
+    def test_comision_crea_aviso_para_trabajador(self):
+        from datetime import date
+        from .models import Aviso
+        _, perfil = self.gestor()
+        dia = str(date.today())
+        self.client.post('/movil/', {
+            'accion': 'comision', 'perfil': str(perfil.pk),
+            'desde': dia, 'hasta': dia, 'motivo': 'Trabajo en otra sede',
+        })
+        self.assertEqual(Aviso.objects.filter(perfil=perfil).count(), 1)
+        self.assertIn('comisión', Aviso.objects.get(perfil=perfil).texto.lower())
+
+    def test_comision_rechaza_hora_invalida_o_periodo_invertido(self):
+        from datetime import date
+        _, perfil = self.gestor()
+        dia = str(date.today())
+        for inicio, fin in [('25:00', '17:00'), ('18:00', '08:00')]:
+            with self.subTest(inicio=inicio, fin=fin):
+                respuesta = self.client.post('/movil/', {
+                    'accion': 'comision', 'perfil': str(perfil.pk),
+                    'desde': dia, 'hasta': dia,
+                    'hora_desde': inicio, 'hora_hasta': fin,
+                    'motivo': 'Visita',
+                })
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertFalse(Comision.objects.exists())
+
     def test_comision_sin_gps_no_requiere_excepcion_facial(self):
         self.personal()
         self.p.requiere_rostro=True;self.p.save()

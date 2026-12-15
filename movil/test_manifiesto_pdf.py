@@ -94,8 +94,20 @@ class CargaManifiestoTests(TestCase):
         self.preparar()
         pagina = self.client.get(f'/movil/buses/?desde=2026-08-01&hasta=2026-08-01&salida={self.s.pk}')
         self.assertContains(pagina, 'data-manifiesto-form')
+        self.assertContains(pagina, 'data-manifiesto-select')
+        self.assertContains(pagina, 'data-manifiesto-dialog')
+        self.assertContains(pagina, 'Subir pasajeros')
+        self.assertNotContains(pagina, 'Subir Excel')
+        self.assertNotContains(pagina, 'Plantilla Excel')
+        self.assertContains(pagina, 'Ver pasajeros del PDF')
+        self.assertContains(pagina, 'data-manifiesto-lista')
+        self.assertContains(pagina, 'data-manifiesto-filas')
+        self.assertContains(pagina, 'Analizando el manifiesto')
+        self.assertContains(pagina, 'manifiesto_pdf.js?v=20261215-5')
+        self.assertContains(pagina, 'data-manifiesto-revision-lista')
+        self.assertNotContains(pagina, 'Revisar manifiesto</button>')
         self.assertContains(pagina, 'data-pasajero-asiento')
-        self.assertContains(pagina, 'accept=".xls,.xlsx"')
+        self.assertContains(pagina, 'accept=".pdf,application/pdf"')
         respuesta = self.client.post('/movil/buses/', {
             'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()})
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
@@ -106,8 +118,116 @@ class CargaManifiestoTests(TestCase):
         err = self.client.post('/movil/buses/', {
             'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk,
             'archivo': self.archivo(bus='OTRO-1')})
-        self.assertEqual(err.status_code, 400)
-        self.assertIn('placa', err.json()['error'])
+        self.assertEqual(err.status_code, 200)
+        self.assertEqual(err.json()['diferencias_viaje'][0]['campo'], 'placa')
+        self.assertFalse(Pasajero.objects.exists())
+
+    def test_previa_distingue_pasajero_reemplazado_y_ausente(self):
+        self.preparar()
+        op = Operacion.objects.get(salida=self.s)
+        Pasajero.objects.create(operacion=op, referencia='ANT-1', nombre='ANTES UNO',
+            documento='12345678', piso=1, asiento=1, origen='CHICLAYO',
+            destino='CAJAMARCA', punto='CHICLAYO')
+        Pasajero.objects.create(operacion=op, referencia='ANT-2', nombre='ANTES DOS',
+            documento='87654321', piso=1, asiento=2, origen='CHICLAYO',
+            destino='CAJAMARCA', punto='CHICLAYO')
+        respuesta = self.client.post('/movil/buses/', {
+            'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()})
+        self.assertEqual(respuesta.status_code, 200)
+        filas = {fila['asiento']: fila for fila in respuesta.json()['comparacion']}
+        self.assertEqual(filas[1]['anterior']['referencia'], 'ANT-1')
+        self.assertEqual(filas[1]['nuevo']['referencia'], 'BP98-11049')
+        self.assertIsNone(filas[2]['nuevo'])
+        self.assertEqual(Pasajero.objects.count(), 2)
+
+    def test_revision_elije_pasajero_nuevo_y_descarta_ausente_solo_al_confirmar(self):
+        self.preparar()
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48, 'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        for asiento in (1, 2):
+            Pasajero.objects.create(operacion=op, referencia=f'ANT-{asiento}',
+                nombre=f'ANTERIOR {asiento}', documento=f'0000000{asiento}',
+                piso=1, asiento=asiento, origen='CHICLAYO',
+                destino='CAJAMARCA', punto='CHICLAYO')
+        previa = self.client.post('/movil/buses/', {
+            'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()})
+        from .revision_manifiesto import huella, pasajeros_actuales
+        self.assertEqual(previa.json()['huella_anteriores'], huella(pasajeros_actuales(op)))
+        datos = {'accion': 'pasajeros_pdf_revision', 'salida': self.s.pk,
+            'archivo': self.archivo(), 'huella_anteriores': previa.json()['huella_anteriores'],
+            'decision_1': 'pdf', 'decision_2': 'descartar'}
+        respuesta = self.client.post('/movil/buses/', datos, follow=True)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn('error', [m.level_tag for m in respuesta.context['messages']],
+            [str(m) for m in respuesta.context['messages']])
+        self.assertEqual(list(Pasajero.objects.values_list('referencia', flat=True)), ['BP98-11049'])
+
+    def test_revision_exige_decisiones_y_no_toca_embarcados(self):
+        self.preparar()
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48, 'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        p = Pasajero.objects.create(operacion=op, referencia='ANT-1',
+            nombre='ANTERIOR', documento='12345678', piso=1, asiento=1,
+            origen='CHICLAYO', destino='CAJAMARCA', punto='CHICLAYO', estado='EMBARCADO')
+        previa = self.client.post('/movil/buses/', {
+            'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()}).json()
+        base = {'accion': 'pasajeros_pdf_revision', 'salida': self.s.pk,
+            'huella_anteriores': previa['huella_anteriores']}
+        self.client.post('/movil/buses/', {**base, 'archivo': self.archivo()})
+        self.assertEqual(Pasajero.objects.get(pk=p.pk).referencia, 'ANT-1')
+        self.client.post('/movil/buses/', {**base, 'archivo': self.archivo(), 'decision_1': 'pdf'})
+        self.assertEqual(Pasajero.objects.get(pk=p.pk).referencia, 'ANT-1')
+
+    def test_revision_manual_y_firma_antigua_no_pierden_datos(self):
+        self.preparar()
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48, 'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        p = Pasajero.objects.create(operacion=op, referencia='ANT-1',
+            nombre='ANTERIOR', documento='12345678', piso=1, asiento=1,
+            origen='CHICLAYO', destino='CAJAMARCA', punto='CHICLAYO')
+        previa = self.client.post('/movil/buses/', {
+            'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()}).json()
+        p.nombre = 'MODIFICADO DESPUES'
+        p.save(update_fields=['nombre'])
+        datos = {'accion': 'pasajeros_pdf_revision', 'salida': self.s.pk,
+            'huella_anteriores': previa['huella_anteriores'], 'decision_1': 'manual',
+            'manual_nombre_1': 'CORREGIDO', 'manual_documento_1': '87654321',
+            'manual_referencia_1': 'COR-1'}
+        self.client.post('/movil/buses/', {**datos, 'archivo': self.archivo()})
+        p.refresh_from_db()
+        self.assertEqual(p.nombre, 'MODIFICADO DESPUES')
+        otra = self.client.post('/movil/buses/', {
+            'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()}).json()
+        self.client.post('/movil/buses/', {
+            **datos, 'huella_anteriores': otra['huella_anteriores'], 'archivo': self.archivo()})
+        self.assertEqual(list(Pasajero.objects.values_list('referencia', 'nombre')),
+            [('COR-1', 'CORREGIDO')])
+
+    def test_revision_conserva_anterior_y_rechaza_boletos_duplicados(self):
+        self.preparar()
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48, 'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        p = Pasajero.objects.create(operacion=op, referencia='ANT-1',
+            nombre='ANTERIOR', documento='12345678', piso=1, asiento=1,
+            origen='CHICLAYO', destino='CAJAMARCA', punto='CHICLAYO')
+        previa = self.client.post('/movil/buses/', {
+            'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()}).json()
+        datos = {'accion': 'pasajeros_pdf_revision', 'salida': self.s.pk,
+            'huella_anteriores': previa['huella_anteriores'], 'decision_1': 'anterior'}
+        self.client.post('/movil/buses/', {**datos, 'archivo': self.archivo()})
+        self.assertEqual(Pasajero.objects.get().pk, p.pk)
+        self.assertEqual(Pasajero.objects.get().nombre, 'ANTERIOR')
+        previa = self.client.post('/movil/buses/', {
+            'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk, 'archivo': self.archivo()}).json()
+        self.client.post('/movil/buses/', {**datos,
+            'huella_anteriores': previa['huella_anteriores'], 'archivo': self.archivo(),
+            'decision_1': 'manual', 'manual_referencia_1': '', 'manual_nombre_1': 'X',
+            'manual_documento_1': '12345678'})
+        self.assertEqual(Pasajero.objects.get().referencia, 'ANT-1')
 
     def test_confirmar_pisos_importa_reimporta_y_no_reescribe_verificado(self):
         self.preparar()

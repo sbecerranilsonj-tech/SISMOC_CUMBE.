@@ -34,6 +34,16 @@ class AppTests(TestCase):
         return Operacion.objects.create(salida=s),p
     def mark(self):
         return {'id':str(uuid.uuid4()),'tipo':'ENTRADA','capturada':self.now.isoformat(),'gps_fecha':self.now.isoformat(),'latitud':-6.77,'longitud':-79.84,'precision':5}
+    def test_inicio_muestra_solo_comisiones_propias_no_vencidas(self):
+        actual=Comision.objects.create(perfil=self.p,motivo='Trabajo en otra sede',desde=self.now-timedelta(hours=1),hasta=self.now+timedelta(hours=2),autorizada_por=self.user)
+        Comision.objects.create(perfil=self.p,motivo='Próxima',desde=self.now+timedelta(days=1),hasta=self.now+timedelta(days=2),autorizada_por=self.user)
+        Comision.objects.create(perfil=self.p,motivo='Vencida',desde=self.now-timedelta(days=3),hasta=self.now-timedelta(days=2),autorizada_por=self.user)
+        other=get_user_model().objects.create_user(username='otra_comision',dni='99001122',rol='ADMINISTRATIVO')
+        Comision.objects.create(perfil=Perfil.objects.create(usuario=other),motivo='Ajena',desde=self.now,hasta=self.now+timedelta(days=1),autorizada_por=self.user)
+        data=self.post('inicio').json()
+        self.assertEqual([c['motivo'] for c in data['comisiones']], ['Trabajo en otra sede','Próxima'])
+        self.assertEqual(data['comisiones'][0]['id'], actual.pk)
+        self.assertTrue(data['comision_actual'])
     def test_asistencia_periodo_autenticada_y_acotada(self):
         mes=self.now.date().replace(day=1)
         anterior=(mes-timedelta(days=1)).replace(day=1)

@@ -1,6 +1,6 @@
 import secrets
 from django.contrib.auth import get_user_model
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from decimal import InvalidOperation
 from django.contrib.auth.decorators import login_required
@@ -17,7 +17,7 @@ from django.shortcuts import render, redirect
 from django.utils import timezone
 from asistencia.models import Trabajador
 from conductores.models import Conductor
-from .models import Perfil, Zona, Comision, Operacion, Registro, Solicitud, Pago, Auditoria, ReglaDescanso
+from .models import Perfil, Zona, Comision, Operacion, Registro, Solicitud, Pago, Auditoria, ReglaDescanso, Aviso
 from .views import GESTION, exigir, Problema, instante
 from .gestion import gestionar
 
@@ -97,8 +97,12 @@ def panel(request):
                     exigir(not z.registro_set.exists(),'Esta zona tiene marcaciones: desactívela para conservar su historial.')
                     z.delete()
                 elif accion=='comision':
-                    c=Comision(perfil_id=int(request.POST['perfil']),motivo=request.POST['motivo'],desde=instante(request.POST['desde']+'T00:00:00-05:00'),hasta=instante(request.POST['hasta']+'T23:59:59-05:00'),autorizada_por=request.user,sin_rostro=True)
+                    hora_desde=request.POST.get('hora_desde') or '00:00'
+                    hora_hasta=request.POST.get('hora_hasta') or '23:59'
+                    exigir(all(datetime.strptime(h, '%H:%M').strftime('%H:%M') == h for h in (hora_desde, hora_hasta)), 'Indique horas válidas.')
+                    c=Comision(perfil_id=int(request.POST['perfil']),motivo=request.POST['motivo'],desde=instante(request.POST['desde']+'T'+hora_desde+':00-05:00'),hasta=instante(request.POST['hasta']+'T'+hora_hasta+(':59' if not request.POST.get('hora_hasta') else ':00')+'-05:00'),autorizada_por=request.user,sin_rostro=True)
                     exigir(c.desde<c.hasta and bool(c.motivo.strip()),'Indique motivo y período válido.');c.full_clean();c.save()
+                    Aviso.objects.create(perfil=c.perfil, texto='Nueva comisión programada.')
                 elif accion=='pago':
                     referencia=request.POST.get('id_pago') or request.POST.get('referencia') or secrets.token_hex(16)
                     exigir(not Pago.objects.filter(perfil_id=request.POST['perfil'],referencia=referencia).exists(),'Este pago ya está registrado. Actualice la página antes de registrar otro.')

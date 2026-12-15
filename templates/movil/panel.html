@@ -36,7 +36,7 @@
  <div class="movil-access-heading"><h2 id="comisiones-title">Comisiones registradas</h2><button type="button" class="cd-button cd-secondary" data-close-comisiones>Cerrar</button></div>
  <p class="cd-muted">Autorizaciones para marcar fuera de sede. Se muestran las últimas 100 por fecha.</p>
  <div class="cd-table-wrap"><table class="cd-table"><thead><tr><th>Trabajador</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Autorizada por</th></tr></thead><tbody>
- {% for c in comisiones %}<tr><td>{{ c.perfil.trabajador.nombre_completo|default:c.perfil.usuario.get_full_name }}</td><td>{{ c.desde|date:'d/m/Y' }}</td><td>{{ c.hasta|date:'d/m/Y' }}</td><td>{{ c.motivo }}</td><td>{{ c.autorizada_por.get_full_name|default:c.autorizada_por.username }}</td></tr>
+  {% for c in comisiones %}<tr><td>{{ c.perfil.trabajador.nombre_completo|default:c.perfil.usuario.get_full_name }}</td><td>{{ c.desde|date:'d/m/Y H:i' }}</td><td>{{ c.hasta|date:'d/m/Y H:i' }}</td><td>{{ c.motivo }}</td><td>{{ c.autorizada_por.get_full_name|default:c.autorizada_por.username }}</td></tr>
  {% empty %}<tr><td colspan="5">No hay comisiones registradas.</td></tr>{% endfor %}
  </tbody></table></div>
 </dialog>
@@ -55,7 +55,8 @@
 {% include 'movil/zonas.html' %}
 
 <style>
-.movil-settings .movil-comision-form{display:grid!important;grid-template-columns:minmax(240px,1.5fr) repeat(3,minmax(140px,1fr)) auto!important;gap:12px!important;align-items:start!important}
+.movil-settings .movil-comision-form{display:grid!important;grid-template-columns:minmax(220px,1.4fr) repeat(4,minmax(140px,.8fr)) minmax(140px,1fr) auto!important;gap:12px!important;align-items:start!important}
+.movil-settings .movil-comision-form>label{white-space:nowrap}
 .movil-settings .movil-comision-form>.cd-button{grid-column:auto!important;justify-self:auto!important;align-self:start!important;margin:27px 0 0!important;height:42px!important;min-height:42px!important;white-space:nowrap}
 .movil-settings .movil-comision-form>.movil-persona-picker{min-width:0}
 body:not(.login-page) .movil-settings [data-persona-form]>.movil-persona-picker,
@@ -65,7 +66,7 @@ body:not(.login-page) .movil-settings [data-persona-form]>button{margin-top:27px
 @media(max-width:650px){.movil-settings .movil-comision-form{grid-template-columns:minmax(0,1fr)!important}.movil-settings .movil-comision-form>.cd-button{grid-column:1!important;justify-self:stretch!important}}
 </style>
 
-<section class="cd-card"><div class="movil-access-heading"><h2>Comisión de trabajo fuera de sede</h2><button type="button" class="cd-button cd-secondary" data-open-comisiones>Comisiones registradas</button></div><form method="post" class="cd-form cd-inline movil-form-grid movil-comision-form">{% csrf_token %}<input type="hidden" name="accion" value="comision">{% include 'movil/perfil_picker.html' with picker_id='comision-trabajador' picker_scope='personal' %}<label>Desde <input type="date" name="desde" required></label><label>Hasta <input type="date" name="hasta" required></label><label>Motivo <input name="motivo" required></label><button class="cd-button">Autorizar comisión</button></form></section>
+ <section class="cd-card"><div class="movil-access-heading"><h2>Comisión de trabajo fuera de sede</h2><button type="button" class="cd-button cd-secondary" data-open-comisiones>Comisiones registradas</button></div><form method="post" class="cd-form cd-inline movil-form-grid movil-comision-form">{% csrf_token %}<input type="hidden" name="accion" value="comision">{% include 'movil/perfil_picker.html' with picker_id='comision-trabajador' picker_scope='personal' %}<label>Desde <input type="date" name="desde" required></label><label>Hora desde <input type="time" name="hora_desde"></label><label>Hasta <input type="date" name="hasta" required></label><label>Hora hasta <input type="time" name="hora_hasta"></label><label>Motivo <input name="motivo" required></label><button class="cd-button">Autorizar comisión</button></form></section>
 <script>
 (function(){
  function bind(openSel,closeSel,dialogSel){

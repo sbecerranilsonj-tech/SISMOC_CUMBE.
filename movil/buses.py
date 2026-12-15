@@ -46,10 +46,16 @@ def buses(request):
                     pk=seleccion,importacion__estado='VALIDADO',anulado=False)
                 exigir(salida.estado_operativo!='CANCELADO','El viaje está cancelado.')
                 manifiesto=leer_manifiesto_pdf(archivo)
-                comparar_manifiesto(manifiesto,salida)
+                from .revision_manifiesto import pasajeros_actuales, huella, comparar
+                op=Operacion.objects.filter(salida=salida).first()
+                anteriores=pasajeros_actuales(op)
+                diferencias,comparacion=comparar(manifiesto,salida,anteriores)
                 respuesta=JsonResponse({'capacidad':manifiesto['capacidad'],
                     'ocupados':manifiesto['ocupados'],'vacios':manifiesto['vacios'],
                     'advertencias':manifiesto['advertencias'],
+                    'diferencias_viaje':diferencias,'comparacion':comparacion,
+                    'anteriores_count':len(anteriores),
+                    'huella_anteriores':huella(anteriores),
                     'pasajeros':[{'asiento':p['asiento'],'nombre':p['nombre'],
                                  'documento':p['documento'],
                                  'referencia':p['referencia'],'nota':p['nota']}
@@ -111,6 +117,18 @@ def buses(request):
                     archivo=request.FILES.get('archivo');exigir(archivo,'Seleccione el Excel de pasajeros.')
                     nuevos,actualizados=importar_pasajeros_excel(op.pk,archivo,request.user)
                     messages.success(request,f'{nuevos} pasajeros añadidos; {actualizados} actualizados.')
+                elif accion=='pasajeros_pdf_revision':
+                    from .manifiesto_pdf import leer_manifiesto_pdf
+                    from .revision_manifiesto import aplicar
+                    archivo=request.FILES.get('archivo');exigir(archivo,'Seleccione el manifiesto PDF.')
+                    exigir(op.estado=='PROGRAMADO','Solo se revisa el manifiesto antes de iniciar el viaje.')
+                    manifiesto=leer_manifiesto_pdf(archivo)
+                    correcciones={key.removeprefix('correccion_'):value for key,value in request.POST.items()
+                                  if key.startswith('correccion_')}
+                    nuevos,actualizados=aplicar(op,manifiesto,request.POST,
+                        request.POST.get('huella_anteriores',''),correcciones,
+                        request.user,archivo.name)
+                    messages.success(request,f'Manifiesto revisado: {nuevos} pasajeros añadidos; {actualizados} actualizados.')
                 elif accion=='pasajeros_pdf':
                     from .manifiesto_pdf import leer_manifiesto_pdf,comparar_manifiesto,filas_para_importar
                     from .pasajeros_excel import guardar_filas
@@ -118,6 +136,8 @@ def buses(request):
                     exigir(op.estado=='PROGRAMADO','Solo se carga el manifiesto antes de iniciar el viaje.')
                     manifiesto=leer_manifiesto_pdf(archivo)
                     comparar_manifiesto(manifiesto,s)
+                    exigir(not op.pasajeros.exists(),
+                           'Ya hay pasajeros registrados. Revisa el manifiesto antes de confirmar otra carga.')
                     exigir(s.comercial['capacidad'] is None or s.comercial['capacidad']==manifiesto['capacidad'],
                            'La capacidad del PDF no coincide con el itinerario validado.')
                     config=op.distribucion_asientos

@@ -1463,18 +1463,43 @@ class _ShellState extends State<Shell> {
       const SizedBox(height: 16),
       if (!driver) ...[
         box('Acciones de marcación de hoy', [
-          const Text(
-            'Ubícate en tu zona autorizada. El sistema comprobará la precisión del GPS. La hora válida se toma del servidor.',
-          ),
-          const SizedBox(height: 10),
           if (api.data['ausencia_hoy'] == true)
             const Text(
                 'Tienes permiso o vacaciones aprobados para hoy. No corresponde marcar asistencia.'),
-          if (api.data['comision_actual'] == true)
-            const Text('Comisión vigente: puedes marcar sin ubicación.'),
           if (api.data['ausencia_hoy'] != true) dailyActions(),
         ]),
         const SizedBox(height: 16),
+        if (((api.data['comisiones'] ?? []) as List).isNotEmpty)
+          box('Mis comisiones', [
+            for (final c in (api.data['comisiones'] as List))
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c['vigente'] == true
+                      ? const Color(0xfffff0e4)
+                      : const Color(0xfff2f7f4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c['vigente'] == true
+                      ? const Color(0xffefb48a)
+                      : const Color(0xffdce8e0)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(Icons.work_outline, size: 19,
+                        color: c['vigente'] == true ? accent : const Color(0xff426b52)),
+                    const SizedBox(width: 8),
+                    Text(c['vigente'] == true ? 'En curso' : 'Programada',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ]),
+                  const SizedBox(height: 10),
+                  Text('${c['desde']} – ${c['hasta']}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text('${c['motivo']}', softWrap: true),
+                ]),
+              ),
+          ]),
         box('Mi horario', [
           for (final h in (api.data['horarios'] ?? []) as List)
             ListTile(title: Text(h['fecha']), subtitle: Text(h['turno'])),
