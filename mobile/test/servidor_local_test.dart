@@ -4,14 +4,14 @@ import 'package:sismoc_movil/api.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('actualiza la IP anterior sin perder el código guardado', () async {
+  test('usa servidor fijo sin perder el código guardado', () async {
     FlutterSecureStorage.setMockInitialValues({
       'base': 'http://192.168.18.75:8000',
       'worker_code_http://192.168.18.75:8000': 'COL123',
     });
     final api = SismocApi();
     await api.restore();
-    expect(api.base, 'http://192.168.18.131:8000');
+    expect(api.base, 'https://sismoc-demo.vercel.app');
     expect(api.workerCode, 'COL123');
     expect(await api.storage.read(key: 'base'), api.base);
   });

@@ -23,7 +23,7 @@ void main() {
     expect(
         tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
   });
-  testWidgets('Sin cuenta activada muestra ingreso y servidor de pruebas', (
+  testWidgets('Sin cuenta activada muestra ingreso sin configurar servidor', (
     tester,
   ) async {
     FlutterSecureStorage.setMockInitialValues({});
@@ -32,7 +32,7 @@ void main() {
     expect(find.text('INGRESAR'), findsNothing);
     expect(find.text('Activar mi cuenta'), findsOneWidget);
     expect(find.text('Primera activación'), findsNothing);
-    expect(find.text('CONFIGURAR SERVIDOR'), findsOneWidget);
+    expect(find.text('CONFIGURAR SERVIDOR'), findsNothing);
   });
   testWidgets('Activar cuenta abre popup con un solo código temporal',
       (tester) async {

@@ -320,44 +320,61 @@ class _ManifiestoEmbarqueState extends State<ManifiestoEmbarque> {
   }
   Future<void> verificar(DatosAbordaje p, {bool boleto = false}) async {
     if (!editable) return;
-    bool identidad = false;
     String estado = p['estado'] == 'EMBARCADO' ? 'DESEMBARCADO' : 'EMBARCADO';
-    final nuevo = await showDialog<String>(context: context, builder: (ctx) =>
-      StatefulBuilder(builder: (ctx, cambiar) => AlertDialog(
-        title: Text('Piso ${p['piso']} · Asiento ${p['asiento']}'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${p['nombre']}\nDocumento: ${p['documento']}\n'
-              'Boleto: ${p['referencia']}\nSube: ${_dato(p['punto'])}\n'
-              'Baja: ${_dato(p['punto_desembarque'] ?? p['destino'])}\n'
-              'Estado: ${_estado(p['estado'])}'),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(initialValue: estado,
-              items: [
-                if (p['estado'] != 'EMBARCADO')
-                  const DropdownMenuItem(value: 'EMBARCADO', child: Text('Embarcar')),
-                if (!boleto && p['estado'] == 'EMBARCADO')
-                  const DropdownMenuItem(value: 'DESEMBARCADO', child: Text('Desembarcar')),
-                if (!boleto && p['estado'] == 'PENDIENTE')
-                  const DropdownMenuItem(value: 'NO_PRESENTADO', child: Text('No presentado')),
-              ], onChanged: (v) => cambiar(() => estado = v!)),
-            if (estado == 'EMBARCADO') CheckboxListTile(
-              contentPadding: EdgeInsets.zero, value: identidad,
-              title: const Text('Verifiqué identidad y boleto'),
-              onChanged: (v) => cambiar(() => identidad = v ?? false)),
-          ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: estado == 'EMBARCADO' && !identidad ? null :
-            () => Navigator.pop(ctx, estado), child: const Text('Confirmar')),
-        ],
-      )));
+    final nuevo = await showModalBottomSheet<String>(context: context,
+      isScrollControlled: true, showDragHandle: true,
+      builder: (ctx) => SafeArea(child: StatefulBuilder(builder: (ctx, cambiar) =>
+        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('PISO ${p['piso']} · ASIENTO ${p['asiento']}',
+                style: const TextStyle(color: _acento, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text('${p['nombre']}', style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 5),
+              Text('DNI ${p['documento']} · Boleto ${p['referencia']}',
+                style: const TextStyle(color: _suave)),
+              const SizedBox(height: 16),
+              Container(width: double.infinity, padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: _fondo,
+                  borderRadius: BorderRadius.circular(10)),
+                child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12,
+                  runSpacing: 8, children: [
+                    Text('SUBE\n${_dato(p['punto'])}'),
+                    Text('BAJA\n${_dato(p['punto_desembarque'] == '' || p['punto_desembarque'] == null ? p['destino'] : p['punto_desembarque'])}'),
+                  ])),
+              const SizedBox(height: 16),
+              const Text('Acción', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 7),
+              DropdownButtonFormField<String>(initialValue: estado,
+                items: [
+                  if (p['estado'] != 'EMBARCADO')
+                    const DropdownMenuItem(value: 'EMBARCADO', child: Text('Embarcar')),
+                  if (!boleto && p['estado'] == 'EMBARCADO')
+                    const DropdownMenuItem(value: 'DESEMBARCADO', child: Text('Desembarcar')),
+                  if (!boleto && p['estado'] == 'PENDIENTE')
+                    const DropdownMenuItem(value: 'NO_PRESENTADO', child: Text('No presentado')),
+                ], onChanged: (v) => cambiar(() => estado = v!)),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancelar'))),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: () => Navigator.pop(ctx, estado),
+                  child: Text(estado == 'EMBARCADO' ? 'Confirmar embarque' : 'Confirmar',
+                    textAlign: TextAlign.center))),
+              ]),
+            ]))))));
     if (nuevo == null || !mounted) return;
     setState(() => guardando = true);
     try {
       final r = await widget.api.post('embarcar', {
         'id': const Uuid().v4(), 'viaje': widget.viajeId, 'pasajero': p['id'],
-        'anterior': p['estado'], 'estado': nuevo, 'identidad_verificada': identidad,
+        'anterior': p['estado'], 'estado': nuevo,
+        'identidad_verificada': nuevo == 'EMBARCADO',
       });
       codigo.clear();
       aviso(r['mensaje'] ?? 'Estado guardado en el servidor.');
@@ -437,30 +454,32 @@ class _ManifiestoEmbarqueState extends State<ManifiestoEmbarque> {
               const SizedBox(height: 10),
               if (pasajeros.isEmpty)
                 const Text('Ventas todavía no cargó la lista de pasajeros.'),
-              SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
-                columnSpacing: 18, dataRowMinHeight: 64, dataRowMaxHeight: 88,
-                columns: const [
-                  DataColumn(label: Text('ASIENTO')), DataColumn(label: Text('PASAJERO')),
-                  DataColumn(label: Text('DNI')), DataColumn(label: Text('ABORDAJE')),
-                  DataColumn(label: Text('RECOJO / BAJADA')),
-                ],
-                rows: encontrados.map((p) => DataRow(cells: [
-                  DataCell(Text('${p['asiento']}\nPiso ${p['piso']}',
-                    style: const TextStyle(color: _acento, fontWeight: FontWeight.bold))),
-                  DataCell(SizedBox(width: 170, child: Text('${p['nombre']}\n${p['referencia']}'))),
-                  DataCell(Text('${p['documento']}')),
-                  DataCell(OutlinedButton.icon(
-                    onPressed: editable && p['estado'] != 'CANCELADO' &&
-                      p['estado'] != 'DESEMBARCADO' ? () => verificar(p) : null,
-                    icon: Icon(p['estado'] == 'EMBARCADO' ? Icons.check_circle_outline : Icons.person_outline,
-                      color: p['estado'] == 'EMBARCADO' ? _verde : _suave, size: 18),
-                    label: Text(_estado(p['estado'])))),
-                  DataCell(SizedBox(width: 190, child: Text(
-                    'Sube: ${_dato(p['punto'])}\nBaja: ${_dato(p['punto_desembarque'] == '' ? p['destino'] : p['punto_desembarque'])}'))),
-                ])).toList(),
-              )),
-              const Text('Desliza la tabla para ver los puntos de recojo y bajada.',
-                style: TextStyle(color: _suave, fontSize: 11)),
+              ...encontrados.map((p) => Column(children: [
+                const Divider(height: 1),
+                Material(color: Colors.transparent, child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  onTap: editable && p['estado'] != 'CANCELADO' &&
+                    p['estado'] != 'DESEMBARCADO' ? () => verificar(p) : null,
+                  leading: SizedBox(width: 46, child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text('${p['asiento']}', style: const TextStyle(
+                      color: _acento, fontWeight: FontWeight.bold)),
+                    Text('Piso ${p['piso']}', style: const TextStyle(
+                      color: _suave, fontSize: 11)),
+                  ])),
+                  title: Text('${p['nombre']}', style: const TextStyle(fontSize: 13,
+                    fontWeight: FontWeight.w600)),
+                  subtitle: Text('DNI ${p['documento']} · ${p['referencia']}',
+                    style: const TextStyle(fontSize: 11)),
+                  trailing: Icon(Icons.chevron_right, color: editable &&
+                    p['estado'] != 'CANCELADO' && p['estado'] != 'DESEMBARCADO'
+                    ? _acento : _suave),
+                )),
+                Align(alignment: Alignment.centerRight, child: Text(
+                  _estado(p['estado']), style: TextStyle(fontSize: 11,
+                    color: p['estado'] == 'EMBARCADO' ? _verde : _acento))),
+                const SizedBox(height: 8),
+              ])),
             ]),
             _tarjeta([
               _titulo('Progreso del Viaje'), const SizedBox(height: 14),

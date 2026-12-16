@@ -96,7 +96,8 @@ void main() {
     await tester.tap(find.text('Abordaje'));
     await tester.pumpAndSettle();
     expect(find.text('Manifiesto y Embarque'), findsOneWidget);
-    expect(find.text('PASAJERO DE PRUEBA\nBOLETO-01'), findsOneWidget);
+    expect(find.text('PASAJERO DE PRUEBA'), findsOneWidget);
+    expect(find.text('DNI 00000001 · BOLETO-01'), findsOneWidget);
     expect(api.cambios, 0);
     expect(tester.takeException(), isNull);
   });
@@ -127,7 +128,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Validación manual exige identidad y persiste mediante API', (tester) async {
+  testWidgets('Confirmar embarque desde boleto persiste la verificación mediante API', (tester) async {
     final api = ApiAbordajePrueba();
     await tester.pumpWidget(MaterialApp(home: ManifiestoEmbarque(api: api, viajeId: 1)));
     await tester.pumpAndSettle();
@@ -142,14 +143,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Validar Boleto'));
     await tester.pumpAndSettle();
-    final confirmar = find.widgetWithText(FilledButton, 'Confirmar');
-    expect(tester.widget<FilledButton>(confirmar).onPressed, isNull);
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
+    final confirmar = find.widgetWithText(FilledButton, 'Confirmar embarque');
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(tester.widget<FilledButton>(confirmar).onPressed, isNotNull);
     await tester.tap(confirmar);
     await tester.pumpAndSettle();
     expect(api.cambios, 1);
     expect(api.detalle['pasajeros'][0]['estado'], 'EMBARCADO');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Al tocar la fila se abre la ficha inferior sin casilla', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = ApiAbordajePrueba();
+    await tester.pumpWidget(MaterialApp(home: ManifiestoEmbarque(api: api, viajeId: 1)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PASAJERO DE PRUEBA'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('PISO 1 · ASIENTO 1'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(api.cambios, 0);
+    await tester.tap(find.text('Confirmar embarque'));
+    await tester.pumpAndSettle();
+    expect(api.cambios, 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -173,6 +193,10 @@ void main() {
   });
 
   testWidgets('Viaje cerrado deja control de boletos deshabilitado', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final api = ApiAbordajePrueba();
     api.detalle['puede_modificar'] = false;
     await tester.pumpWidget(MaterialApp(home: ManifiestoEmbarque(api: api, viajeId: 1)));
@@ -183,6 +207,12 @@ void main() {
     final validar = find.ancestor(of: find.text('Validar Boleto'),
       matching: find.byWidgetPredicate((w) => w is FilledButton));
     expect(tester.widget<FilledButton>(validar).onPressed, isNull);
+    final fila = find.ancestor(of: find.text('PASAJERO DE PRUEBA'),
+      matching: find.byType(ListTile));
+    await tester.scrollUntilVisible(fila, -200,
+      scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<ListTile>(fila).onTap, isNull);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(api.cambios, 0);
   });
 
