@@ -18,6 +18,10 @@ def validar_archivo_subido(archivo, extensiones, tamano_maximo=TAMANO_MAXIMO,
         archivo.seek(0)
         cabecera = archivo.read(4) or b''
         archivo.seek(0)
-        if cabecera[:2] != b'PK':
+        es_zip = cabecera[:2] == b'PK'
+        # El .xls clásico (BIFF) no es ZIP: comienza con la firma OLE2.
+        # Las exportaciones ZKTeco y de itinerarios llegan en ese formato.
+        es_xls_clasico = nombre.endswith('.xls') and cabecera == b'\xd0\xcf\x11\xe0'
+        if not (es_zip or es_xls_clasico):
             raise ValidationError('El archivo no es un libro Excel válido.')
     return archivo

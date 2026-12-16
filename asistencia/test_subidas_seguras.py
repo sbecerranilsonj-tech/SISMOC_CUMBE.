@@ -38,3 +38,17 @@ class SubidasSegurasTests(TestCase):
             with self.subTest(nombre=nombre), self.assertRaises(ValidationError):
                 validar_archivo_subido(ArchivoFalso(nombre, 10, b'NOZIP'),
                                        ('.xls', '.xlsm'))
+
+    def test_acepta_xls_clasico_biff_y_xls_renombrado_zip(self):
+        # Las exportaciones reales del ZKTeco llegan como .xls BIFF (OLE2),
+        # y algunos exportadores guardan ZIP con extensión .xls.
+        for inicio in (b'\xd0\xcf\x11\xe0', b'PK\x03\x04'):
+            with self.subTest(inicio=inicio):
+                validar_archivo_subido(
+                    ArchivoFalso('asistencia octubre cix.xls', 241 * 1024, inicio),
+                    ('.xls', '.xlsx'))
+        # Un .xlsx con firma BIFF sigue siendo inválido.
+        with self.assertRaises(ValidationError):
+            validar_archivo_subido(
+                ArchivoFalso('falso.xlsx', 10, b'\xd0\xcf\x11\xe0'),
+                ('.xlsx',), verificar_zip=True)
