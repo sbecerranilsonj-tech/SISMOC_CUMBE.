@@ -1,8 +1,14 @@
 {% extends 'conductores/base.html' %}{% load static %}
 {% block titulo %}Importar itinerarios{% endblock %}
 {% block descripcion %}Consulta las salidas importadas por mes, revisa sus datos y confirma el reporte para pasarlo a control.{% endblock %}
-{% block acciones_cabecera %}<button type="button" class="cd-button cd-secondary" data-abrir-reportes aria-haspopup="dialog" aria-controls="reportes-itinerarios-dialog">Reportes cargados y confirmación</button>{% endblock %}
+{% block acciones_cabecera %}<button type="button" class="cd-button cd-secondary{% if pendientes_confirmacion %} reportes-pendientes{% endif %}" data-abrir-reportes aria-haspopup="dialog" aria-controls="reportes-itinerarios-dialog">Reportes cargados y confirmación{% if pendientes_confirmacion %} <span class="reportes-badge">{{ pendientes_confirmacion }} por validar</span>{% endif %}</button>{% endblock %}
 {% block contenido %}
+<style>
+.reportes-pendientes{border:2px solid #e87400!important;color:#9a4a00!important;background:#fff7ed!important;animation:reportes-parpadeo 1.1s ease-in-out infinite}
+@keyframes reportes-parpadeo{0%,100%{background:#fff7ed;box-shadow:0 0 0 0 rgba(232,116,0,.45)}50%{background:#e87400;color:#fff;box-shadow:0 0 0 7px rgba(232,116,0,0)}}
+.reportes-badge{background:#d92d20;color:#fff;border-radius:999px;font-size:11.5px;font-weight:800;padding:2px 9px;margin-left:8px}
+@media(prefers-reduced-motion:reduce){.reportes-pendientes{animation:none}}
+</style>
 {% if form.errors %}<div class="cd-notice cd-warning" role="alert">{{ form.errors }}</div>{% endif %}
 {% include 'movil/revision_itinerario.html' %}
 {% include '_carga_itinerario.html' %}

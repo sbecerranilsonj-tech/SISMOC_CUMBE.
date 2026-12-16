@@ -58,6 +58,22 @@ class HistorialArchivosTests(TestCase):
         self.assertNotContains(respuesta, 'Descargar original')
         self.assertEqual(self.client.get(reverse('conductores_documento', args=[lote.pk])).status_code, 404)
 
+    def test_boton_reportes_parpadea_solo_con_pendientes_de_confirmacion(self):
+        respuesta = self.client.get(reverse('conductores_importar'))
+        self.assertEqual(respuesta.context['pendientes_confirmacion'], 0)
+        self.assertNotContains(respuesta, 'cd-secondary reportes-pendientes')
+        lote = Importacion.objects.create(
+            nombre='pendiente.xlsx', huella='9' * 64, estado='PENDIENTE',
+            inicio=date(2026, 12, 1), fin=date(2026, 12, 1),
+            creado_por=self.usuario)
+        Salida.objects.create(
+            importacion=lote, fila=1, fecha=lote.inicio, hora=time(10),
+            bus='BUS', origen='CHICLAYO', destino='JAEN')
+        respuesta = self.client.get(reverse('conductores_importar'))
+        self.assertEqual(respuesta.context['pendientes_confirmacion'], 1)
+        self.assertContains(respuesta, 'cd-secondary reportes-pendientes')
+        self.assertContains(respuesta, '1 por validar')
+
     def test_carga_excel_persiste_salidas_pero_no_archivo(self):
         fila = dict(fila=2, fecha=date(2026, 12, 1), hora=time(10),
                     bus='BUS', origen='CHICLAYO', destino='JAEN',

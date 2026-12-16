@@ -65,8 +65,14 @@ def listado_importaciones(request, pendientes=False):
         salidas = [s for s in salidas if s.anulado]
     lotes = list(archivos.filter(pk__in=filtradas.values('importacion_id')))
     revisiones = [{'lote': l, 'errores': problemas(l) if l.estado == 'PENDIENTE' else []} for l in lotes]
+    # Pendientes de confirmación en todo el historial (sin filtros de mes/archivo):
+    # alimenta el aviso visual del botón de reportes.
+    pendientes_confirmacion = (
+        Salida.objects.filter(importacion__estado='PENDIENTE', anulado=False)
+        .exclude(importacion__nombre='Programación manual · sin Excel')
+        .count())
     return dict(meses=meses, mes=mes, archivos=archivos, archivo_seleccionado=archivo, q=q, estado_filtro=estado,
         identidades=filas, total_identidades=sum(totales.values()), reconocidos=totales['reconocidos'], pendientes_total=totales['pendientes'],
-        total_salidas=filtradas.filter(anulado=False).count(), total_registros=base.count(),
+        total_salidas=filtradas.filter(anulado=False).count(), total_registros=base.count(), pendientes_confirmacion=pendientes_confirmacion,
         lotes=lotes, revisiones=revisiones, pagina_salidas=Paginator(salidas, 60).get_page(request.GET.get('pagina')),
         total_filas=total_filas, pendientes_validar=pendientes_validar, validadas=validadas, anuladas=anuladas)
