@@ -31,10 +31,9 @@ bool servidorPermitido(Uri uri, {bool desarrollo = false}) {
 
 class SismocApi {
   final storage = const FlutterSecureStorage();
-  // Dirección predeterminada de fábrica. Se puede cambiar al compilar con
-  // --dart-define=API_BASE_URL=http://192.168.18.131:8000 (desarrollo local)
-  // y el usuario puede cambiarla luego en la pantalla de configuración;
-  // ese valor guardado se respeta en los siguientes inicios.
+  // La dirección del servidor es permanente: viene fijada al compilar
+  // (--dart-define=API_BASE_URL=... para desarrollo) y restore() la impone
+  // en cada inicio, ignorando cualquier valor guardado de versiones viejas.
   String base = const String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://sismoc-demo.vercel.app',
@@ -48,19 +47,23 @@ class SismocApi {
     const anterior = 'http://192.168.18.75:8000';
     const localPrevio = 'http://192.168.18.131:8000';
     final guardado = await storage.read(key: 'base');
-    final migrado = guardado == anterior || guardado == localPrevio;
-    if (guardado != null && !migrado) {
-      base = guardado;
-    } else if (migrado) {
-      await storage.write(key: 'base', value: base);
+    // Permanente: manda la dirección compilada; lo guardado por versiones
+    // anteriores (local Wi-Fi, emulador 10.0.2.2, etc.) se descarta.
+    await storage.write(key: 'base', value: base);
+    String? codigoGuardado;
+    for (final candidata in [
+      base,
+      guardado,
+      anterior,
+      localPrevio,
+      'http://10.0.2.2:8000',
+      'http://127.0.0.1:8000',
+    ]) {
+      if (candidata == null) continue;
+      codigoGuardado = await storage.read(key: 'worker_code_$candidata');
+      if (codigoGuardado != null) break;
     }
-    workerCode = await storage.read(key: 'worker_code_$base') ??
-        (guardado == anterior
-            ? await storage.read(key: 'worker_code_$anterior')
-            : guardado == localPrevio
-                ? await storage.read(key: 'worker_code_$localPrevio')
-                : null) ??
-        '';
+    workerCode = codigoGuardado ?? '';
     token = await storage.read(key: 'token') ?? '';
     device = await storage.read(key: 'device') ?? const Uuid().v4();
     await storage.write(key: 'device', value: device);

@@ -1097,69 +1097,6 @@ class _ShellState extends State<Shell> {
 
                       ),
 
-                      const SizedBox(height: 12),
-
-                      SizedBox(
-
-                        height: 50,
-
-                        child: OutlinedButton(
-
-                          onPressed: busy ? null : _openServerDialog,
-
-                          style: OutlinedButton.styleFrom(
-
-                            foregroundColor: accent,
-
-                            side: const BorderSide(color: accent, width: 1.1),
-
-                            shape: RoundedRectangleBorder(
-
-                              borderRadius: BorderRadius.circular(9),
-
-                            ),
-
-                            textStyle: const TextStyle(
-
-                              fontSize: 12.5,
-
-                              fontWeight: FontWeight.w700,
-
-                              letterSpacing: .7,
-
-                            ),
-
-                          ),
-
-                          child: const Text(
-
-                            'CONFIGURAR SERVIDOR',
-
-                            textAlign: TextAlign.center,
-
-                          ),
-
-                        ),
-
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      Text(
-
-                        'Servidor: ${server.text}',
-
-                        textAlign: TextAlign.center,
-
-                        style: const TextStyle(
-
-                          fontSize: 11.5,
-
-                          color: Color(0xff8a8a8a),
-
-                        ),
-
-                      ),
 
                     ],
 
