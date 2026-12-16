@@ -137,6 +137,18 @@ class ItinerariosCompartidosTests(TestCase):
         self.assertContains(pagina,'Fila 12')
         self.assertContains(pagina,'BUS1')
 
+    def test_viajes_parecidos_en_el_archivo_muestra_popup(self):
+        f1={**self.f,'fila':12,'bus':'BUS9','clave':'f'*64}
+        f2={**self.f,'fila':13,'bus':'BUS10','clave':'e'*64}
+        with patch('conductores.parser.extraer',return_value=([f1,f2],[])):
+            respuesta=self.client.post('/movil/ventas/',{'accion':'importar_itinerario','archivo':SimpleUploadedFile('nuevo.xlsx',b'nuevo')})
+        self.assertEqual(respuesta.status_code,302)
+        self.assertEqual(Salida.objects.count(),1)
+        pagina=self.client.get('/movil/ventas/')
+        self.assertContains(pagina,'data-discordancias-itinerario')
+        self.assertContains(pagina,'Viajes parecidos dentro del mismo archivo')
+        self.assertContains(pagina,'Fila 12')
+
     def test_archivo_pendiente_no_se_vincula(self):
         self.lote.estado='PENDIENTE';self.lote.save()
         self.assertEqual(comparar_filas([self.f])[0]['estado'],'PENDIENTE')

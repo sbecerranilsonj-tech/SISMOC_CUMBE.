@@ -65,6 +65,17 @@ def ventas(request):
                     for duplicadas in por_clave.values():
                         if len(duplicadas)>1:
                             discordancias.append({'titulo':'Salida repetida dentro del archivo','detalle':'La misma fecha, hora, bus y recorrido aparece más de una vez en el Excel. Corrija el archivo de origen.','filas':[{'fila':f['fila'],'fecha':str(f['fecha']),'hora':str(f['hora']),'recorrido':f"{f['origen']} → {f['destino']} · {f['bus']}"} for f in duplicadas]})
+                    por_viaje={}
+                    for fila in filas:
+                        if fila.get('anulado'):continue
+                        c1,c2=buscar_conductor(fila['nombre_uno']),buscar_conductor(fila['nombre_dos'])
+                        if c1 and c2 and c1.pk!=c2.pk:
+                            from conductores.parser import normalizar as _norm
+                            clave_viaje=(fila['fecha'],_norm(fila['origen']),_norm(fila['destino']),c1.pk,c2.pk)
+                            por_viaje.setdefault(clave_viaje,[]).append(fila)
+                    for grupo in por_viaje.values():
+                        if len(grupo)>1 and len({f['clave'] for f in grupo})>1:
+                            discordancias.append({'titulo':'Viajes parecidos dentro del mismo archivo','detalle':'Misma fecha, recorrido y conductores con distinto bus u hora. Revise cuál es el viaje correcto para evitar duplicados.','filas':[{'fila':f['fila'],'fecha':str(f['fecha']),'hora':str(f['hora']),'recorrido':f"{f['origen']} → {f['destino']} · {f['bus']}"} for f in grupo]})
                     for fila,comp in zip(filas,comparacion):
                         if fila.get('anulado'):continue
                         if fila.get('nombre_uno') and fila.get('nombre_uno')==fila.get('nombre_dos'):
