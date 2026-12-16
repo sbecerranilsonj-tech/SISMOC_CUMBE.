@@ -20,3 +20,14 @@
 </form></dialog>
 <button type="button" class="cd-button cd-secondary" data-revision-abrir>Revisar cambios pendientes</button>
 {% endif %}
+{% if discordancias_itinerario %}
+<dialog class="revision-itinerario" data-discordancias-itinerario aria-labelledby="discordancias-titulo">
+<header class="movil-zone-heading"><div><h2 id="discordancias-titulo">Conductores sin ficha en el sistema</h2><p class="cd-muted">{{ discordancias_itinerario.archivo }} · No se importó ningún viaje.</p></div><button type="button" class="cd-button cd-secondary" data-discordancias-cerrar aria-label="Cerrar discordancias">Cerrar</button></header>
+<p class="cd-notice" role="alert">⚠ El Excel trae conductores que no están registrados en SISMOC. Vincule o cree su ficha en <a href="{% url 'conductores_catalogo' %}">Control de conductores → Fichas</a> y vuelva a subir el archivo. No se guardó nada de esta carga.</p>
+<div class="revision-itinerario-cambios">
+{% for item in discordancias_itinerario.items %}<article class="revision-itinerario-fila"><h3>⛨ {{ item.nombre }}</h3><p>Aparece en {{ item.filas|length }} fila{{ item.filas|length|pluralize }}:
+{% for f in item.filas %}<span>Fila {{ f.fila }} ({{ f.fecha }} {{ f.hora }}, {{ f.recorrido }}){% if not forloop.last %} · {% endif %}</span>{% endfor %}</p></article>{% endfor %}
+</div>
+<form method="post" class="cd-form">{% csrf_token %}<footer class="movil-actions revision-itinerario-actions"><button class="cd-button" name="accion" value="descartar_discordancias">Entendido, cerrar</button></footer></form>
+</dialog>
+{% endif %}

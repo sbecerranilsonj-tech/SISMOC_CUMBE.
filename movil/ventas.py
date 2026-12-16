@@ -25,6 +25,9 @@ def ventas(request):
                     from .revision_itinerario import descartar
                     descartar(request.session)
                     return redirect('/movil/ventas/')
+                elif accion=='descartar_discordancias':
+                    request.session.pop('discordancias_itinerario',None)
+                    return redirect('/movil/ventas/')
                 elif accion=='validar_comparacion':
                     from .revision_itinerario import validar
                     actualizadas,nuevas=validar(request.session,request.POST,request.user)
@@ -32,6 +35,7 @@ def ventas(request):
                     return redirect('/movil/ventas/')
                 elif accion=='importar_itinerario':
                     request.session.pop('comparacion_itinerario',None)
+                    request.session.pop('discordancias_itinerario',None)
                     from .revision_itinerario import descartar
                     descartar(request.session)
                     archivo=request.FILES.get('archivo')
@@ -43,6 +47,18 @@ def ventas(request):
                     filas,errores=extraer(ContentFile(contenido,name=archivo.name))
                     if errores or not filas:raise Problema('Reporte inválido: '+'; '.join(map(str,errores[:5])))
                     if len(filas)>10000:raise Problema('Máximo 10000 filas por archivo.')
+                    from conductores.services import buscar_conductor
+                    sin_ficha={}
+                    for fila in filas:
+                        if fila.get('anulado'):continue
+                        for campo in ('nombre_uno','nombre_dos'):
+                            nombre=fila.get(campo) or ''
+                            if nombre and not buscar_conductor(nombre):
+                                sin_ficha.setdefault(nombre,[]).append({'fila':fila['fila'],'fecha':str(fila['fecha']),'hora':str(fila['hora']),'recorrido':f"{fila['origen']} → {fila['destino']}"})
+                    if sin_ficha:
+                        request.session['discordancias_itinerario']={'archivo':archivo.name,'items':[{'nombre':n,'filas':fs} for n,fs in sorted(sin_ficha.items())]}
+                        request.session.modified=True
+                        return redirect('/movil/ventas/')
                     comparacion=comparar_filas(filas)
                     if any(c['estado'] in ('CAMBIO','CONFLICTO','PENDIENTE') for c in comparacion):
                         from .revision_itinerario import preparar
@@ -82,5 +98,5 @@ def ventas(request):
         from .revision_itinerario import descartar
         descartar(request.session)
     context=contexto_registro(request)
-    context.update({'revision_itinerario':request.session.get('revision_itinerario')})
+    context.update({'revision_itinerario':request.session.get('revision_itinerario'),'discordancias_itinerario':request.session.get('discordancias_itinerario')})
     return render(request,'movil/ventas.html',context)

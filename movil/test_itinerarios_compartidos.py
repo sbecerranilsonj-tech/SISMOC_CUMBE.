@@ -103,6 +103,21 @@ class ItinerariosCompartidosTests(TestCase):
         self.assertContains(response,'data-revision-itinerario')
         self.assertNotContains(response,'Sin diferencias')
 
+    def test_conductor_sin_ficha_muestra_popup_con_todas_las_filas(self):
+        f={**self.f,'nombre_uno':'ELBER PRUEBA','clave':'e'*64,'fila':7}
+        with patch('conductores.parser.extraer',return_value=([f],[])):
+            respuesta=self.client.post('/movil/ventas/',{'accion':'importar_itinerario','archivo':SimpleUploadedFile('nuevo.xlsx',b'nuevo')})
+        self.assertEqual(respuesta.status_code,302)
+        self.assertEqual(Importacion.objects.count(),1)
+        self.assertEqual(Salida.objects.count(),1)
+        pagina=self.client.get('/movil/ventas/')
+        self.assertContains(pagina,'data-discordancias-itinerario')
+        self.assertContains(pagina,'ELBER PRUEBA')
+        self.assertContains(pagina,'Fila 7')
+        self.assertContains(pagina,'No se importó ningún viaje.')
+        self.client.post('/movil/ventas/',{'accion':'descartar_discordancias'})
+        self.assertNotContains(self.client.get('/movil/ventas/'),'data-discordancias-itinerario')
+
     def test_archivo_pendiente_no_se_vincula(self):
         self.lote.estado='PENDIENTE';self.lote.save()
         self.assertEqual(comparar_filas([self.f])[0]['estado'],'PENDIENTE')
