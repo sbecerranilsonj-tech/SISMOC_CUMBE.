@@ -78,8 +78,8 @@ def buses(request):
                     if publicada:
                         messages.success(request, 'Viaje programado. La asignación ya puede aparecer en la app de ambos conductores.')
                     else:
-                        messages.warning(request, 'Viaje conservado: ' + motivo +
-                                         ' Cambie de conductor o programe cuando se cumplan las 8 horas desde su llegada.')
+                        messages.warning(request,
+                            'Viaje guardado · pendiente. Consulta el motivo y comprueba los conductores en esta página.')
                     return redirect('/movil/buses/?desde='+str(op.salida.fecha)+'&hasta='+str(op.salida.fecha))
                 if request.POST.get('accion') == 'editar':
                     from .programacion_manual import editar
@@ -87,8 +87,8 @@ def buses(request):
                     if publicada:
                         messages.success(request, 'Viaje actualizado. La asignación sigue visible en la app de ambos conductores.')
                     else:
-                        messages.warning(request, 'Viaje actualizado, pendiente de revisión: ' + motivo +
-                                         ' Se conservaron pasajeros, distribución y responsable de embarque.')
+                        messages.warning(request,
+                            'Viaje actualizado · pendiente. Consulta el motivo y comprueba los conductores en esta página.')
                     return redirect('/movil/buses/?desde=' + str(op.salida.fecha) + '&hasta=' + str(op.salida.fecha) + '&salida=' + str(op.salida.pk))
                 if request.POST.get('accion') == 'publicar_automatico':
                     from .programacion_manual import publicar_automatico

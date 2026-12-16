@@ -7,12 +7,24 @@ from .models import Auditoria,Operacion,Pasajero
 from .models import Perfil
 from django.utils import timezone
 from datetime import timedelta
+from unittest.mock import patch
+from types import SimpleNamespace
 from conductores.models import Salida,Conductor
 from .programacion_manual import programar
 
 
 class BusesEmbarqueTests(TestCase):
     setUp=base.ItinerariosCompartidosTests.setUp
+
+    def test_aviso_pendiente_resume_sin_ocultar_detalle_de_programacion(self):
+        motivo = ('SALDAÑA SANGAY ANSELMO: Sin llegada real registrada; '
+                  'IRIGOIN TORRES EDILBERTO: descanso de 8 horas pendiente.')
+        with patch('movil.programacion_manual.programar',
+                   return_value=(SimpleNamespace(salida=self.s), False, motivo)):
+            respuesta = self.client.post('/movil/buses/', {'accion': 'programar'}, follow=True)
+        self.assertContains(respuesta, 'Viaje guardado · pendiente.')
+        self.assertNotContains(respuesta, 'SALDAÑA SANGAY ANSELMO:')
+        self.assertContains(respuesta, 'sismoc-toast warning')
 
     def abrir(self):
         return self.client.post('/movil/buses/',{'accion':'abrir','salida':self.s.pk,'desde':'2026-08-01','hasta':'2026-08-01'},follow=True)
