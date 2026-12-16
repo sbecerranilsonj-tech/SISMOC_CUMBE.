@@ -22,7 +22,7 @@ from django.views.decorators.http import require_POST, require_GET
 from core.models import Usuario
 
 # Sedes operativas; los textos libres de cuentas antiguas no son nuevas sedes.
-SEDES_OPERATIVAS = ("CAJAMARCA", "CHICLAYO", "GACELA", "JAEN", "PAUL HARRIS", "TRUJILLO")
+SEDES_OPERATIVAS = ("CHICLAYO", "GACELA", "PAUL HARRIS", "CAJAMARCA", "JAÉN", "TRUJILLO")
 
 from asistencia.models import (
     ResumenAsistenciaDiaria, MarcacionBiometrica, TurnoHorario, CargaArchivoAsistencia,

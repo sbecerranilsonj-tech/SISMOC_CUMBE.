@@ -77,7 +77,7 @@ class ZKTecoExcelParser:
         if 'cajamarca' in tokens:
             sedes.add('CAJAMARCA')
         if 'jaen' in tokens:
-            sedes.add('JAEN')
+            sedes.add('JAÉN')
         if {'paul', 'harris'} <= tokens:
             sedes.add('PAUL HARRIS')
         if len(sedes) == 1:

@@ -23,6 +23,27 @@ def sede(valor):
     return normalizar(texto)
 
 
+# Sucursales oficiales: único catálogo válido en todo el sistema.
+SEDES_CANONICAS = ('CHICLAYO', 'GACELA', 'PAUL HARRIS', 'CAJAMARCA', 'JAÉN', 'TRUJILLO')
+_CLAVES_SEDE = ('PAUL HARRIS', 'CAJAMARCA', 'TRUJILLO', 'GACELA', 'JAEN', 'CHICLAYO')
+
+
+def sede_canonica(valor):
+    """Mapea cualquier variante libre ('Chiclayo - Oficina Principal') a su sucursal oficial."""
+    texto = normalizar(sede(valor))
+    if not texto:
+        return ''
+    candidatas = []
+    for clave in _CLAVES_SEDE:
+        posicion = texto.find(normalizar(clave))
+        if posicion >= 0:
+            candidatas.append((posicion, clave))
+    if not candidatas:
+        return ''
+    clave = min(candidatas)[1]
+    return next(s for s in SEDES_CANONICAS if normalizar(s) == normalizar(clave))
+
+
 def firma_asignacion(salida):
     """Una aprobación de descanso solo vale para esta pareja y salida exacta."""
     return [
@@ -42,12 +63,18 @@ def placas_disponibles():
 
 
 def sedes_disponibles():
-    """Sedes registradas y puntos de ruta de itinerarios validados."""
+    """Solo las seis sucursales oficiales presentes en la base.
+
+    Las variantes libres guardadas en fichas ('Chiclayo - Oficina
+    Principal') se mapean a su sucursal canónica; nunca se sugieren
+    valores fuera del catálogo oficial.
+    """
     salidas = Salida.objects.filter(importacion__estado='VALIDADO', anulado=False)
-    valores = {sede(t) for t in Trabajador.objects.exclude(sede='').values_list('sede', flat=True)}
-    valores.update(sede(s) for s in salidas.exclude(origen='').values_list('origen', flat=True))
-    valores.update(sede(s) for s in salidas.exclude(destino='').values_list('destino', flat=True))
-    return sorted((s for s in valores if s), key=normalizar)
+    valores = {sede_canonica(t) for t in Trabajador.objects.exclude(sede='').values_list('sede', flat=True)}
+    valores.update(sede_canonica(s) for s in salidas.exclude(origen='').values_list('origen', flat=True))
+    valores.update(sede_canonica(s) for s in salidas.exclude(destino='').values_list('destino', flat=True))
+    valores.discard('')
+    return [s for s in SEDES_CANONICAS if s in valores]
 
 
 def referencia_registrada(valor, opciones):
