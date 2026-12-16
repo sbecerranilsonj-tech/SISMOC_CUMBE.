@@ -46,14 +46,16 @@ def buses(request):
                     pk=seleccion,importacion__estado='VALIDADO',anulado=False)
                 exigir(salida.estado_operativo!='CANCELADO','El viaje está cancelado.')
                 manifiesto=leer_manifiesto_pdf(archivo)
-                from .revision_manifiesto import pasajeros_actuales, huella, comparar
+                from .revision_manifiesto import pasajeros_actuales, huella, comparar, huella_cabecera, cabecera_editable
                 op=Operacion.objects.filter(salida=salida).first()
                 anteriores=pasajeros_actuales(op)
                 diferencias,comparacion=comparar(manifiesto,salida,anteriores)
                 respuesta=JsonResponse({'capacidad':manifiesto['capacidad'],
                     'ocupados':manifiesto['ocupados'],'vacios':manifiesto['vacios'],
                     'advertencias':manifiesto['advertencias'],
-                    'diferencias_viaje':diferencias,'comparacion':comparacion,
+                     'diferencias_viaje':diferencias,'comparacion':comparacion,
+                     'cabecera_editable':cabecera_editable(op) if op else False,
+                     'huella_cabecera':huella_cabecera(salida,manifiesto),
                     'anteriores_count':len(anteriores),
                     'huella_anteriores':huella(anteriores),
                     'pasajeros':[{'asiento':p['asiento'],'nombre':p['nombre'],
@@ -119,10 +121,19 @@ def buses(request):
                     messages.success(request,f'{nuevos} pasajeros añadidos; {actualizados} actualizados.')
                 elif accion=='pasajeros_pdf_revision':
                     from .manifiesto_pdf import leer_manifiesto_pdf
-                    from .revision_manifiesto import aplicar
+                    from .revision_manifiesto import aplicar,resolver_cabecera
                     archivo=request.FILES.get('archivo');exigir(archivo,'Seleccione el manifiesto PDF.')
                     exigir(op.estado=='PROGRAMADO','Solo se revisa el manifiesto antes de iniciar el viaje.')
                     manifiesto=leer_manifiesto_pdf(archivo)
+                    manifiesto=resolver_cabecera(op,manifiesto,request.POST,
+                        request.POST.get('huella_cabecera',''),request.user)
+                    if not op.distribucion_asientos.get('confirmada') and not op.pasajeros.exists():
+                        piso1=int(request.POST['piso1']);piso2=int(request.POST['piso2'])
+                        exigir(1<=piso1<=100 and 0<=piso2<=100 and piso1+piso2==manifiesto['capacidad'],
+                               'La distribución debe sumar la capacidad indicada en el PDF.')
+                        op.distribucion_asientos={'piso1':piso1,'piso2':piso2,
+                                                  'numeracion':'continua','confirmada':True}
+                        op.save(update_fields=['distribucion_asientos'])
                     correcciones={key.removeprefix('correccion_'):value for key,value in request.POST.items()
                                   if key.startswith('correccion_')}
                     nuevos,actualizados=aplicar(op,manifiesto,request.POST,

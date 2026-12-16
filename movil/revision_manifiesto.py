@@ -3,6 +3,7 @@ import hashlib
 import json
 
 from conductores.parser import normalizar
+from django.utils import timezone
 
 
 def pasajeros_actuales(op):
@@ -19,6 +20,87 @@ def pasajeros_actuales(op):
 def huella(pasajeros):
     datos = json.dumps(pasajeros, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(datos.encode('utf-8')).hexdigest()
+
+
+def huella_cabecera(salida, manifiesto):
+    """Detecta cambios del viaje o del archivo después de mostrar la previa."""
+    datos = {
+        'salida': salida.pk, 'fecha': str(salida.fecha), 'hora': str(salida.hora),
+        'bus': salida.bus, 'origen': salida.origen, 'destino': salida.destino,
+        'conductores': [salida.conductor_uno_id, salida.conductor_dos_id,
+                        salida.nombre_uno, salida.nombre_dos],
+        'capacidad': salida.comercial['capacidad'],
+        'pdf': {k: str(manifiesto[k]) for k in
+                ('bus', 'fecha', 'hora', 'origen', 'destino', 'conductores', 'capacidad')},
+        'pasajeros': manifiesto['pasajeros'],
+    }
+    return huella(datos)
+
+
+def cabecera_editable(op):
+    s = op.salida
+    return bool(s.original.get('origen_programacion') == 'MANUAL'
+                and s.estado_operativo == 'PROGRAMADO'
+                and not s.anulado and op.estado == 'PROGRAMADO'
+                and s.fecha >= timezone.localdate())
+
+
+def resolver_cabecera(op, manifiesto, decisiones, firma, actor):
+    """Aplica selecciones auditadas a una salida manual o conserva la ficha."""
+    from conductores.models import Conductor
+    from .programacion_manual import editar, Problema
+
+    salida = op.salida
+    diferencias, _ = comparar(manifiesto, salida, [])
+    if not diferencias:
+        return manifiesto
+    if not cabecera_editable(op):
+        raise ValueError('Solo se pueden resolver diferencias de viajes manuales no iniciados y con fecha vigente.')
+    if firma != huella_cabecera(salida, manifiesto):
+        raise ValueError('El PDF o el viaje cambió desde la revisión. Sube el PDF nuevamente.')
+    efectivo = dict(manifiesto)
+    cambios = set()
+    for diferencia in diferencias:
+        campo = diferencia['campo']
+        decision = decisiones.get(f'viaje_{campo}')
+        if decision not in ('anterior', 'pdf'):
+            raise ValueError(f'Elige qué conservar en {campo}.')
+        if campo == 'capacidad':
+            raise ValueError('La capacidad debe coincidir con la distribución del bus; corrígela antes de importar.')
+        if decision == 'anterior':
+            efectivo[campo if campo != 'placa' else 'bus'] = (
+                [salida.conductor_uno.nombre if salida.conductor_uno_id else salida.nombre_uno,
+                 salida.conductor_dos.nombre if salida.conductor_dos_id else salida.nombre_dos]
+                if campo == 'conductores' else
+                getattr(salida, 'bus' if campo == 'placa' else campo))
+        else:
+            cambios.add(campo)
+    if cambios:
+        conductores = [salida.conductor_uno_id, salida.conductor_dos_id]
+        if 'conductores' in cambios:
+            disponibles = list(Conductor.objects.all())
+            conductores = []
+            for nombre in manifiesto['conductores']:
+                coincidencias = [c.pk for c in disponibles if
+                    sorted(normalizar(c.nombre).split()) == sorted(normalizar(nombre).split())]
+                if len(coincidencias) != 1:
+                    raise ValueError(f'El conductor del PDF {nombre} no corresponde a una única ficha registrada.')
+                conductores.append(coincidencias[0])
+        datos = {
+            'bus': efectivo['bus'], 'fecha': str(efectivo['fecha']),
+            'hora': str(efectivo['hora']), 'origen': efectivo['origen'],
+            'destino': efectivo['destino'],
+            'conductor_uno': conductores[0], 'conductor_dos': conductores[1],
+        }
+        try:
+            editar(datos, salida.pk, actor)
+        except Problema as exc:
+            raise ValueError(exc.mensaje) from exc
+        salida.refresh_from_db()
+    restantes, _ = comparar(efectivo, salida, [])
+    if restantes:
+        raise ValueError('No se pudieron conciliar los datos del viaje con las decisiones elegidas.')
+    return efectivo
 
 
 def comparar(manifiesto, salida, anteriores):
@@ -83,7 +165,7 @@ def aplicar(op, manifiesto, decisiones, huella_esperada, correcciones, actor, ar
     # corrección. Solo los pasajeros nuevos la necesitan (filas_para_importar).
     correcciones_efectivas = dict(correcciones)
     anteriores_por_asiento = {p['asiento']: p for p in anteriores}
-    conflictivos = {fila['asiento'] for fila in diferencias}
+    conflictivos = {fila['asiento'] for fila in diferencias if fila['anterior']}
     pdf_por_asiento = {p['asiento']: p for p in manifiesto['pasajeros']}
     for asiento, viejo in anteriores_por_asiento.items():
         decision = decisiones.get(f'decision_{asiento}') if asiento in conflictivos else 'anterior'
@@ -98,7 +180,7 @@ def aplicar(op, manifiesto, decisiones, huella_esperada, correcciones, actor, ar
             correcciones_efectivas[str(asiento)] = texto
     nuevas = {f['asiento']: f for f in filas_para_importar(manifiesto, config, correcciones_efectivas)}
     anteriores_por_asiento = {p['asiento']: p for p in anteriores}
-    conflictivos = {fila['asiento'] for fila in diferencias}
+    conflictivos = {fila['asiento'] for fila in diferencias if fila['anterior']}
     finales = {}
     for asiento in sorted(set(anteriores_por_asiento) | set(nuevas)):
         viejo, nuevo = anteriores_por_asiento.get(asiento), nuevas.get(asiento)

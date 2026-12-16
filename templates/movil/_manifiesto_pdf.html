@@ -10,6 +10,7 @@
     {% csrf_token %}
     <input type="hidden" name="accion" value="pasajeros_pdf">
     <input type="hidden" name="huella_anteriores" data-manifiesto-huella>
+    <input type="hidden" name="huella_cabecera" data-manifiesto-cabecera-huella>
     <input type="hidden" name="salida" value="{{ salida_bus.pk }}">
     <input type="hidden" name="desde" value="{{ desde|date:'Y-m-d' }}">
     <input type="hidden" name="hasta" value="{{ hasta|date:'Y-m-d' }}">
@@ -46,7 +47,7 @@
       <p class="bus-manifiesto-vacios" data-manifiesto-vacios></p>
       <section class="bus-manifiesto-diferencias-viaje" data-manifiesto-diferencias-viaje hidden>
         <h3>El PDF no coincide con la programación</h3>
-        <p>Compara los datos; para cambiarlos usa «Editar viaje» fuera de esta ventana. No se actualizará la programación desde el PDF.</p>
+        <p data-manifiesto-aviso-viaje>Elige qué conservar en cada diferencia. Solo se puede actualizar un viaje manual no iniciado; se verificarán los conductores, el bus y el descanso antes de guardar.</p>
         <div data-manifiesto-cambios-viaje></div>
       </section>
       <section class="bus-manifiesto-revision" data-manifiesto-revision hidden>

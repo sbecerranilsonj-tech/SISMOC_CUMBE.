@@ -20,8 +20,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const confirmar = form.querySelector('[data-manifiesto-confirmar]');
   const accion = form.querySelector('[name=accion]');
   const huella = form.querySelector('[data-manifiesto-huella]');
+  const huellaCabecera = form.querySelector('[data-manifiesto-cabecera-huella]');
   const diferenciasViaje = form.querySelector('[data-manifiesto-diferencias-viaje]');
   const cambiosViaje = form.querySelector('[data-manifiesto-cambios-viaje]');
+  const avisoViaje = form.querySelector('[data-manifiesto-aviso-viaje]');
   const revisionCaja = form.querySelector('[data-manifiesto-revision]');
   const revisionLista = form.querySelector('[data-manifiesto-revision-lista]');
   const lista = document.querySelector('[data-manifiesto-lista]');
@@ -47,6 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
     vacios.textContent = '';
     accion.value = 'pasajeros_pdf';
     huella.value = '';
+    huellaCabecera.value = '';
     diferenciasViaje.hidden = true;
     revisionCaja.hidden = true;
     cambiosViaje.replaceChildren();
@@ -176,6 +179,12 @@ document.addEventListener('DOMContentLoaded', () => {
       resumen.dataset.coincide = resultado.diferencias_viaje?.length ? 'false' : 'true';
       vacios.textContent = `Asientos libres: ${resultado.vacios.join(', ') || 'ninguno'}.`;
       huella.value = resultado.huella_anteriores;
+      huellaCabecera.value = resultado.huella_cabecera;
+      const editable = resultado.cabecera_editable && !(resultado.diferencias_viaje || [])
+        .some(cambio => cambio.campo === 'capacidad');
+      avisoViaje.textContent = editable
+        ? 'Elige qué conservar en cada diferencia. Solo se aplicarán cambios a un viaje manual no iniciado, tras validar su programación.'
+        : 'Esta programación no admite cambios desde el PDF. Usa Editar viaje o selecciona un manifiesto que coincida; la capacidad debe concordar con el bus.';
       (resultado.diferencias_viaje || []).forEach(cambio => {
         const fila = document.createElement('div');
         const titulo = document.createElement('h4');
@@ -184,13 +193,29 @@ document.addEventListener('DOMContentLoaded', () => {
         valores.className = 'bus-manifiesto-revision-valores';
         valores.append(par('REGISTRADO ANTES', cambio.anterior), par('NUEVO PDF', cambio.nuevo));
         fila.append(titulo, valores);
+        if (editable) {
+          const opciones = document.createElement('div');
+          opciones.className = 'bus-manifiesto-revision-opciones';
+          [['anterior', 'Conservar registrado'], ['pdf', 'Usar dato del PDF']].forEach(([valor, texto]) => {
+            const etiqueta = document.createElement('label');
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = `viaje_${cambio.campo}`;
+            radio.value = valor;
+            radio.required = true;
+            etiqueta.append(radio, document.createTextNode(texto));
+            opciones.append(etiqueta);
+          });
+          fila.append(opciones);
+        }
         cambiosViaje.append(fila);
       });
       diferenciasViaje.hidden = !cambiosViaje.children.length;
-      if (resultado.anteriores_count) {
+      if (resultado.anteriores_count || (resultado.diferencias_viaje?.length && editable)) {
         accion.value = 'pasajeros_pdf_revision';
-        resultado.comparacion.forEach(fila => revisionLista.append(compararPasajeros(fila)));
-        revisionCaja.hidden = !resultado.comparacion.length;
+        resultado.comparacion.filter(fila => fila.anterior)
+          .forEach(fila => revisionLista.append(compararPasajeros(fila)));
+        revisionCaja.hidden = !revisionLista.children.length;
       }
       pisos.hidden = form.dataset.confirmada === 'true';
       p1.required = !pisos.hidden;
@@ -227,8 +252,8 @@ document.addEventListener('DOMContentLoaded', () => {
       form.removeAttribute('aria-busy');
       estadoCaja.hidden = false;
       previa.hidden = false;
-      confirmar.disabled = !diferenciasViaje.hidden;
-      estado.textContent = !diferenciasViaje.hidden
+      confirmar.disabled = !diferenciasViaje.hidden && !editable;
+      estado.textContent = confirmar.disabled
         ? 'Corrige primero la programación del viaje y vuelve a subir el PDF.'
         : revisionCaja.hidden
           ? (campos.children.length ? `Requiere ${campos.children.length} correcciones.` : 'Revisa el resumen y confirma cuando estés listo.')

@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from conductores.models import Salida
 from reportlab.pdfgen import canvas
 
 from .manifiesto_pdf import comparar_manifiesto, leer_manifiesto_pdf
@@ -90,6 +92,104 @@ class CargaManifiestoTests(TestCase):
         self.s.save(update_fields=['bus', 'origen', 'destino'])
         self.client.post('/movil/buses/', {'accion': 'abrir', 'salida': self.s.pk})
 
+    def test_revisa_cabecera_manual_sin_sobrescribir_datos_conservados(self):
+        self.preparar()
+        self.s.fecha = timezone.localdate()
+        self.s.estado_operativo = 'PROGRAMADO'
+        self.s.original['origen_programacion'] = 'MANUAL'
+        self.s.save(update_fields=['fecha', 'estado_operativo', 'original'])
+        otro = Salida.objects.create(importacion=self.lote, fila=99,
+            fecha=self.s.fecha.replace(year=self.s.fecha.year - 1),
+            hora=self.s.hora, bus='BUS-2', origen='CHICLAYO', destino='CAJAMARCA',
+            conductor_uno=self.c1, conductor_dos=self.c2, clave='f'*64)
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48,
+            'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        def archivo():
+            return self.archivo(bus='BUS-2')
+        with patch('movil.manifiesto_pdf.leer_manifiesto_pdf') as lector:
+            base = leer_manifiesto_pdf(archivo())
+            base['fecha'] = self.s.fecha
+            lector.return_value = base
+            previa = self.client.post('/movil/buses/', {
+                'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk,
+                'archivo': archivo()}).json()
+            self.assertTrue(previa['cabecera_editable'])
+            self.assertEqual([d['campo'] for d in previa['diferencias_viaje']], ['placa'])
+            datos = {'accion': 'pasajeros_pdf_revision', 'salida': self.s.pk,
+                'archivo': archivo(), 'huella_cabecera': previa['huella_cabecera'],
+                'huella_anteriores': previa['huella_anteriores'], 'viaje_placa': 'pdf'}
+            respuesta = self.client.post('/movil/buses/', datos, follow=True)
+            self.assertNotIn('error', [m.level_tag for m in respuesta.context['messages']],
+                [str(m) for m in respuesta.context['messages']])
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.bus, 'BUS-2')
+        self.assertEqual(Pasajero.objects.count(), 1)
+        self.assertEqual(otro.bus, 'BUS-2')
+
+    def test_cabecera_conservada_importa_pasajeros_sin_modificar_la_salida(self):
+        self.preparar()
+        self.s.fecha = timezone.localdate()
+        self.s.estado_operativo = 'PROGRAMADO'
+        self.s.original['origen_programacion'] = 'MANUAL'
+        self.s.save(update_fields=['fecha', 'estado_operativo', 'original'])
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48,
+            'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        with patch('movil.manifiesto_pdf.leer_manifiesto_pdf') as lector:
+            m = leer_manifiesto_pdf(self.archivo(bus='BUS-2'))
+            m['fecha'] = self.s.fecha
+            lector.return_value = m
+            previa = self.client.post('/movil/buses/', {
+                'accion': 'pasajeros_pdf_previa', 'salida': self.s.pk,
+                'archivo': self.archivo()}).json()
+            respuesta = self.client.post('/movil/buses/', {
+                'accion': 'pasajeros_pdf_revision', 'salida': self.s.pk,
+                'archivo': self.archivo(), 'viaje_placa': 'anterior',
+                'huella_cabecera': previa['huella_cabecera'],
+                'huella_anteriores': previa['huella_anteriores']}, follow=True)
+        self.assertNotIn('error', [m.level_tag for m in respuesta.context['messages']],
+            [str(m) for m in respuesta.context['messages']])
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.bus, 'BUS-1')
+        self.assertEqual(Pasajero.objects.count(), 1)
+
+    def test_rechaza_cabecera_importada_y_firma_vieja(self):
+        self.preparar()
+        from .revision_manifiesto import resolver_cabecera, huella_cabecera
+        m = leer_manifiesto_pdf(self.archivo(bus='BUS-2'))
+        op = Operacion.objects.get(salida=self.s)
+        with self.assertRaisesMessage(ValueError, 'manuales'):
+            resolver_cabecera(op, m, {'viaje_placa': 'pdf'}, 'firma', self.u)
+        self.s.original['origen_programacion'] = 'MANUAL'
+        self.s.fecha = timezone.localdate()
+        self.s.estado_operativo = 'PROGRAMADO'
+        self.s.save(update_fields=['original', 'fecha', 'estado_operativo'])
+        op = Operacion.objects.get(pk=op.pk)
+        firma = huella_cabecera(self.s, m)
+        m['pasajeros'][0]['nombre'] = 'OTRO'
+        with self.assertRaisesMessage(ValueError, 'cambió'):
+            resolver_cabecera(op, m, {'viaje_placa': 'pdf'}, firma, self.u)
+
+    def test_no_reemplaza_conductor_pdf_sin_ficha(self):
+        self.preparar()
+        from .revision_manifiesto import resolver_cabecera, huella_cabecera
+        self.s.fecha = timezone.localdate()
+        self.s.estado_operativo = 'PROGRAMADO'
+        self.s.original['origen_programacion'] = 'MANUAL'
+        self.s.save(update_fields=['fecha', 'estado_operativo', 'original'])
+        op = Operacion.objects.get(salida=self.s)
+        manifiesto = leer_manifiesto_pdf(self.archivo())
+        manifiesto['fecha'] = self.s.fecha
+        manifiesto['conductores'][1] = 'CONDUCTOR NO REGISTRADO'
+        with self.assertRaisesMessage(ValueError, 'única ficha'):
+            resolver_cabecera(op, manifiesto, {'viaje_conductores': 'pdf'},
+                              huella_cabecera(self.s, manifiesto), self.u)
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.conductor_dos_id, self.c2.pk)
+
     def test_previa_no_escribe_y_compara_viaje(self):
         self.preparar()
         pagina = self.client.get(f'/movil/buses/?desde=2026-08-01&hasta=2026-08-01&salida={self.s.pk}')
@@ -103,7 +203,7 @@ class CargaManifiestoTests(TestCase):
         self.assertContains(pagina, 'data-manifiesto-lista')
         self.assertContains(pagina, 'data-manifiesto-filas')
         self.assertContains(pagina, 'Analizando el manifiesto')
-        self.assertContains(pagina, 'manifiesto_pdf.js?v=20261216-observaciones2')
+        self.assertContains(pagina, 'manifiesto_pdf.js?v=20261216-cabecera3')
         self.assertContains(pagina, 'data-manifiesto-revision-lista')
         self.assertNotContains(pagina, 'Revisar manifiesto</button>')
         self.assertContains(pagina, 'data-pasajero-asiento')
