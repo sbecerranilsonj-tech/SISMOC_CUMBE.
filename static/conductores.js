@@ -25,10 +25,46 @@
   uploadInput?.addEventListener('change', () => {
     if (uploadInput.files.length) uploadForm.requestSubmit();
   });
-  uploadForm?.addEventListener('submit', () => {
+  uploadForm?.addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    if (!uploadInput.files.length) return;
     uploadButton.disabled = true;
-    uploadButton.querySelector('span').textContent = 'Importando…';
-    uploadForm.querySelector('[role="status"]').textContent = 'Procesando el reporte. Espera a que termine la importación.';
+    const dialogo = document.getElementById('carga-itinerario-dialogo');
+    const archivo = uploadInput.files[0];
+    if (dialogo) {
+      dialogo.querySelector('[data-carga-nombre]').textContent = `${archivo.name} · ${(archivo.size / 1024).toFixed(0)} KB`;
+      dialogo.showModal();
+      const pasos = dialogo.querySelectorAll('[data-carga-paso]');
+      const estado = dialogo.querySelector('[data-carga-estado]');
+      const mensajes = [
+        'Leyendo las salidas del archivo…',
+        'Verificando conductores contra el sistema…',
+        'Comparando con viajes ya registrados…',
+        'Un momento, guardando el resultado…'
+      ];
+      let indice = 0;
+      const avanzar = () => {
+        pasos.forEach((paso, i) => {
+          paso.classList.toggle('done', i < indice);
+          paso.classList.toggle('act', i === indice);
+          const marca = paso.querySelector('[data-carga-marca]');
+          if (marca) marca.textContent = i < indice ? '✓' : String(i + 1);
+        });
+        if (estado) estado.textContent = mensajes[Math.min(indice, mensajes.length - 1)];
+      };
+      avanzar();
+      const temporizador = setInterval(() => { indice = Math.min(indice + 1, mensajes.length - 1); avanzar(); }, 1600);
+      try {
+        await fetch(uploadForm.action || window.location.href, {method: 'POST', body: new FormData(uploadForm), credentials: 'same-origin'});
+      } catch { /* Al recargar se verá el resultado o el aviso correspondiente. */ }
+      clearInterval(temporizador);
+    } else {
+      uploadButton.querySelector('span').textContent = 'Importando…';
+      uploadForm.querySelector('[role="status"]').textContent = 'Procesando el reporte. Espera a que termine la importación.';
+      HTMLFormElement.prototype.submit.call(uploadForm);
+      return;
+    }
+    window.location.reload();
   });
   const configDialog = document.getElementById('configuracion-conductores');
   const configContenido = document.getElementById('configuracion-contenido');
