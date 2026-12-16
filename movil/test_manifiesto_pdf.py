@@ -103,7 +103,7 @@ class CargaManifiestoTests(TestCase):
         self.assertContains(pagina, 'data-manifiesto-lista')
         self.assertContains(pagina, 'data-manifiesto-filas')
         self.assertContains(pagina, 'Analizando el manifiesto')
-        self.assertContains(pagina, 'manifiesto_pdf.js?v=20261216-observaciones')
+        self.assertContains(pagina, 'manifiesto_pdf.js?v=20261216-observaciones2')
         self.assertContains(pagina, 'data-manifiesto-revision-lista')
         self.assertNotContains(pagina, 'Revisar manifiesto</button>')
         self.assertContains(pagina, 'data-pasajero-asiento')

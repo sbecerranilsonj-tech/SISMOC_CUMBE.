@@ -55,6 +55,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (lista.open) lista.close();
     tono('neutro');
   };
+  function actualizarCorrecciones() {
+    let visibles = 0;
+    campos.querySelectorAll(':scope > label').forEach(etiqueta => {
+      const asiento = etiqueta.dataset.asiento;
+      const elegido = form.querySelector(`input[name="decision_${asiento}"]:checked`);
+      const conservar = elegido?.value === 'anterior';
+      etiqueta.hidden = conservar;
+      const entrada = etiqueta.querySelector('input');
+      if (entrada) { entrada.required = !conservar; entrada.disabled = conservar; }
+      if (!conservar) visibles++;
+    });
+    correcciones.hidden = !visibles;
+  }
 
   document.querySelector('[data-manifiesto-select]').addEventListener('click', () => {
     if (!dialog.open) dialog.showModal();
@@ -102,19 +115,6 @@ document.addEventListener('DOMContentLoaded', () => {
       manual.append(etiqueta);
     });
     manual.hidden = true;
-    function actualizarCorrecciones() {
-      let visibles = 0;
-      campos.querySelectorAll(':scope > label').forEach(etiqueta => {
-        const asiento = etiqueta.dataset.asiento;
-        const elegido = form.querySelector(`input[name="decision_${asiento}"]:checked`);
-        const conservar = elegido?.value === 'anterior';
-        etiqueta.hidden = conservar;
-        const entrada = etiqueta.querySelector('input');
-        if (entrada) { entrada.required = !conservar; entrada.disabled = conservar; }
-        if (!conservar) visibles++;
-      });
-      correcciones.hidden = !visibles;
-    }
     const elegir = (valor, textoOpcion, permitido) => {
       if (!permitido) return;
       const etiqueta = document.createElement('label');
