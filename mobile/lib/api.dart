@@ -31,7 +31,14 @@ bool servidorPermitido(Uri uri, {bool desarrollo = false}) {
 
 class SismocApi {
   final storage = const FlutterSecureStorage();
-  String base = 'http://192.168.18.131:8000';
+  // Dirección predeterminada de fábrica. Se puede cambiar al compilar con
+  // --dart-define=API_BASE_URL=http://192.168.18.131:8000 (desarrollo local)
+  // y el usuario puede cambiarla luego en la pantalla de configuración;
+  // ese valor guardado se respeta en los siguientes inicios.
+  String base = const String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://sismoc-demo.vercel.app',
+  );
   String token = '';
   String device = '';
   String workerCode = '';
@@ -39,16 +46,20 @@ class SismocApi {
   List<Map<String, dynamic>> pending = [];
   Future<void> restore() async {
     const anterior = 'http://192.168.18.75:8000';
+    const localPrevio = 'http://192.168.18.131:8000';
     final guardado = await storage.read(key: 'base');
-    if (guardado != null && guardado != anterior) {
+    final migrado = guardado == anterior || guardado == localPrevio;
+    if (guardado != null && !migrado) {
       base = guardado;
-    } else if (guardado == anterior) {
+    } else if (migrado) {
       await storage.write(key: 'base', value: base);
     }
     workerCode = await storage.read(key: 'worker_code_$base') ??
         (guardado == anterior
             ? await storage.read(key: 'worker_code_$anterior')
-            : null) ??
+            : guardado == localPrevio
+                ? await storage.read(key: 'worker_code_$localPrevio')
+                : null) ??
         '';
     token = await storage.read(key: 'token') ?? '';
     device = await storage.read(key: 'device') ?? const Uuid().v4();
