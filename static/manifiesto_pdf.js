@@ -102,6 +102,19 @@ document.addEventListener('DOMContentLoaded', () => {
       manual.append(etiqueta);
     });
     manual.hidden = true;
+    function actualizarCorrecciones() {
+      let visibles = 0;
+      campos.querySelectorAll(':scope > label').forEach(etiqueta => {
+        const asiento = etiqueta.dataset.asiento;
+        const elegido = form.querySelector(`input[name="decision_${asiento}"]:checked`);
+        const conservar = elegido?.value === 'anterior';
+        etiqueta.hidden = conservar;
+        const entrada = etiqueta.querySelector('input');
+        if (entrada) { entrada.required = !conservar; entrada.disabled = conservar; }
+        if (!conservar) visibles++;
+      });
+      correcciones.hidden = !visibles;
+    }
     const elegir = (valor, textoOpcion, permitido) => {
       if (!permitido) return;
       const etiqueta = document.createElement('label');
@@ -113,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
       radio.addEventListener('change', () => {
         manual.hidden = valor !== 'manual';
         manual.querySelectorAll('input').forEach(input => { input.required = !manual.hidden; });
+        actualizarCorrecciones();
       });
       etiqueta.append(radio, document.createTextNode(textoOpcion));
       opciones.append(etiqueta);
@@ -194,6 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
         filas.append(tr);
         if (resultado.advertencias.includes(p.asiento)) {
           const label = document.createElement('label');
+          label.dataset.asiento = p.asiento;
           label.textContent = `Asiento ${p.asiento}: corrige la observación ilegible`;
           const input = document.createElement('input');
           input.name = `correccion_${p.asiento}`;
@@ -204,7 +219,10 @@ document.addEventListener('DOMContentLoaded', () => {
           campos.append(label);
         }
       });
-      correcciones.hidden = !campos.children.length;
+      actualizarCorrecciones();
+      // Las etiquetas recién creadas por fila conservan su visibilidad si ya
+      // había una decisión marcada para ese asiento.
+      correcciones.hidden = ![...campos.children].some(etiqueta => !etiqueta.hidden);
       cargando.hidden = true;
       form.removeAttribute('aria-busy');
       estadoCaja.hidden = false;

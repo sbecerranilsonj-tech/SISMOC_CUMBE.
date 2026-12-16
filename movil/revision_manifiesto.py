@@ -78,7 +78,25 @@ def aplicar(op, manifiesto, decisiones, huella_esperada, correcciones, actor, ar
     if not config.get('confirmada') or sum(int(config.get(k, 0)) for k in ('piso1', 'piso2')) != manifiesto['capacidad']:
         raise ValueError('Confirma primero la distribución del bus y vuelve a revisar el PDF.')
     permitidos = set(asientos_distribucion(config))
-    nuevas = {f['asiento']: f for f in filas_para_importar(manifiesto, config, correcciones)}
+    # En asientos conservados (o no conflictivos con ficha previa) la nota
+    # ilegible del PDF no se usa: se conserva la registrada y no se exige
+    # corrección. Solo los pasajeros nuevos la necesitan (filas_para_importar).
+    correcciones_efectivas = dict(correcciones)
+    anteriores_por_asiento = {p['asiento']: p for p in anteriores}
+    conflictivos = {fila['asiento'] for fila in diferencias}
+    pdf_por_asiento = {p['asiento']: p for p in manifiesto['pasajeros']}
+    for asiento, viejo in anteriores_por_asiento.items():
+        decision = decisiones.get(f'decision_{asiento}') if asiento in conflictivos else 'anterior'
+        pdf = pdf_por_asiento.get(asiento)
+        if decision == 'anterior' and pdf and '\ufffd' in pdf['nota']:
+            if viejo['punto_desembarque'] and viejo['punto_desembarque'] != viejo['destino']:
+                texto = f"baja en {viejo['punto_desembarque']}"
+            elif viejo['punto']:
+                texto = f"sube en {viejo['punto']}"
+            else:
+                texto = f"sube en {viejo['origen']}"
+            correcciones_efectivas[str(asiento)] = texto
+    nuevas = {f['asiento']: f for f in filas_para_importar(manifiesto, config, correcciones_efectivas)}
     anteriores_por_asiento = {p['asiento']: p for p in anteriores}
     conflictivos = {fila['asiento'] for fila in diferencias}
     finales = {}

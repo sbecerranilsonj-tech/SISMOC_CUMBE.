@@ -103,7 +103,7 @@ class CargaManifiestoTests(TestCase):
         self.assertContains(pagina, 'data-manifiesto-lista')
         self.assertContains(pagina, 'data-manifiesto-filas')
         self.assertContains(pagina, 'Analizando el manifiesto')
-        self.assertContains(pagina, 'manifiesto_pdf.js?v=20261215-5')
+        self.assertContains(pagina, 'manifiesto_pdf.js?v=20261216-observaciones')
         self.assertContains(pagina, 'data-manifiesto-revision-lista')
         self.assertNotContains(pagina, 'Revisar manifiesto</button>')
         self.assertContains(pagina, 'data-pasajero-asiento')
@@ -228,6 +228,29 @@ class CargaManifiestoTests(TestCase):
             'decision_1': 'manual', 'manual_referencia_1': '', 'manual_nombre_1': 'X',
             'manual_documento_1': '12345678'})
         self.assertEqual(Pasajero.objects.get().referencia, 'ANT-1')
+
+    def test_revision_conserva_anterior_sin_exigir_correccion_de_observacion(self):
+        self.preparar()
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48, 'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        p = Pasajero.objects.create(operacion=op, referencia='ANT-1',
+            nombre='ANTERIOR', documento='12345678', piso=1, asiento=1,
+            origen='CHICLAYO', destino='CAJAMARCA', punto='cruce de Zaña')
+        from .revision_manifiesto import aplicar, huella, pasajeros_actuales
+        manifiesto = {
+            'bus': 'BUS-1', 'fecha': self.s.fecha, 'hora': self.s.hora,
+            'origen': 'CHICLAYO', 'destino': 'CAJAMARCA',
+            'conductores': ['UNO PRUEBA', 'DOS PRUEBA'], 'capacidad': 60,
+            'pasajeros': [{
+                'asiento': 1, 'referencia': 'BP98-11049', 'nombre': 'ANA PRUEBA',
+                'documento': '00123456', 'edad': 34, 'nota': 'sube en za\ufffda',
+            }],
+        }
+        aplicar(op, manifiesto, {'decision_1': 'anterior'}, huella(pasajeros_actuales(op)), {}, self.u, 'manifiesto.pdf')
+        p.refresh_from_db()
+        self.assertEqual(p.referencia, 'ANT-1')
+        self.assertEqual(p.punto, 'cruce de Zaña')
 
     def test_confirmar_pisos_importa_reimporta_y_no_reescribe_verificado(self):
         self.preparar()
