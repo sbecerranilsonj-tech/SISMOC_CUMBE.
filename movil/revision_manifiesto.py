@@ -153,12 +153,16 @@ def aplicar(op, manifiesto, decisiones, huella_esperada, correcciones, actor, ar
     anteriores = pasajeros_actuales(op)
     if huella(anteriores) != huella_esperada:
         raise ValueError('La lista de pasajeros cambió desde la revisión. Sube el PDF nuevamente.')
+    config = op.distribucion_asientos
+    if not config.get('confirmada'):
+        raise ValueError('Confirma primero la distribución del bus y vuelve a revisar el PDF.')
+    asientos = sum(int(config.get(k, 0)) for k in ('piso1', 'piso2'))
+    if asientos != manifiesto['capacidad']:
+        raise ValueError(f'La distribución confirmada tiene {asientos} asientos, pero el PDF indica '
+                         f'{manifiesto["capacidad"]}. Usa un PDF con la capacidad correcta.')
     diferencias_viaje, diferencias = comparar(manifiesto, op.salida, anteriores)
     if diferencias_viaje:
         raise ValueError('El PDF no coincide con la programación. Corrige el viaje desde Editar programación y vuelve a revisarlo.')
-    config = op.distribucion_asientos
-    if not config.get('confirmada') or sum(int(config.get(k, 0)) for k in ('piso1', 'piso2')) != manifiesto['capacidad']:
-        raise ValueError('Confirma primero la distribución del bus y vuelve a revisar el PDF.')
     permitidos = set(asientos_distribucion(config))
     # En asientos conservados (o no conflictivos con ficha previa) la nota
     # ilegible del PDF no se usa: se conserva la registrada y no se exige

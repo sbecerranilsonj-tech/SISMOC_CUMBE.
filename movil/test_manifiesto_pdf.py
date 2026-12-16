@@ -190,6 +190,38 @@ class CargaManifiestoTests(TestCase):
         self.s.refresh_from_db()
         self.assertEqual(self.s.conductor_dos_id, self.c2.pk)
 
+    def test_distribucion_confirmada_con_otra_capacidad_no_pide_reconfirmar(self):
+        self.preparar()
+        from .revision_manifiesto import aplicar, huella
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48,
+            'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        manifiesto = leer_manifiesto_pdf(self.archivo())
+        manifiesto['capacidad'] = 56
+        with self.assertRaisesMessage(ValueError, '60 asientos'):
+            aplicar(op, manifiesto, {}, huella([]), {}, self.u, 'prueba.pdf')
+        self.assertFalse(Pasajero.objects.exists())
+
+    def test_llena_solo_asientos_numerados_en_pdf_y_deja_huecos_libres(self):
+        self.preparar()
+        from .revision_manifiesto import aplicar, huella
+        op = Operacion.objects.get(salida=self.s)
+        op.distribucion_asientos = {'piso1': 12, 'piso2': 48,
+            'numeracion': 'continua', 'confirmada': True}
+        op.save(update_fields=['distribucion_asientos'])
+        manifiesto = leer_manifiesto_pdf(self.archivo())
+        asientos = set(range(1, 61)) - {34, 38, 58, 59}
+        manifiesto['pasajeros'] = [
+            {'asiento': n, 'nombre': f'PASAJERO {n}', 'documento': f'{n:08d}',
+             'edad': 30, 'referencia': f'BP-{n}', 'nota': ''}
+            for n in sorted(asientos)]
+        nuevos, _ = aplicar(op, manifiesto, {}, huella([]), {}, self.u, 'prueba.pdf')
+        self.assertEqual(nuevos, 56)
+        self.assertEqual(set(Pasajero.objects.values_list('asiento', flat=True)), asientos)
+        self.assertEqual(Pasajero.objects.filter(piso=1).count(), 12)
+        self.assertEqual(Pasajero.objects.filter(piso=2).count(), 44)
+
     def test_previa_no_escribe_y_compara_viaje(self):
         self.preparar()
         pagina = self.client.get(f'/movil/buses/?desde=2026-08-01&hasta=2026-08-01&salida={self.s.pk}')
