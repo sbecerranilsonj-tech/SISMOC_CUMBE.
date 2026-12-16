@@ -51,6 +51,7 @@ urlpatterns = [
     path('bancos/estados/<int:pk>/', bancos_views.detalle, name='bancos_detalle'),
     path('bancos/estados/<int:pk>/pdf/', bancos_views.documento, name='bancos_pdf'),
     path('personal/<int:trabajador_id>/guardar/', views_personal.guardar_personal, name='guardar_personal'),
+    path('personal/nuevo/', views_personal.crear_trabajador, name='crear_trabajador'),
     path("prototipos/iq2/", prototipos_iq2, name="prototipos_iq2"),
     path('asistencia/reglas-jornada/', views_reglas.reglas_jornada, name='reglas_jornada'),
     path("asistencia/codigos/sugerencias/", views_trabajadores.sugerir_codigos, name="sugerir_codigos"),

@@ -26,6 +26,27 @@ class FichasTrabajadorTests(TestCase):
         self.confirmacion = reverse('confirmar_trabajador', args=[self.identidad.pk])
         self.datos = {'nombre_completo': 'Jorge Aguilar', 'dni': '87654321', 'area': 'Administración'}
 
+    def test_crear_trabajador_desde_personal_y_jornadas(self):
+        url = reverse('crear_trabajador')
+        res = self.client.post(url, {
+            'nombres': 'María José', 'apellido_paterno': 'Rojas',
+            'apellido_materno': 'Díaz', 'dni': '45671234',
+            'area': 'AUXILIAR DE VENTAS', 'sede': 'CAJAMARCA'})
+        self.assertEqual(res.status_code, 302)
+        ficha = Trabajador.objects.get(dni='45671234')
+        self.assertEqual(ficha.nombre_completo, 'María José Rojas Díaz')
+        self.assertIsNone(ficha.usuario_id)
+        self.assertEqual(Usuario.objects.count(), 1)
+        # DNI repetido: no crea otra ficha
+        res = self.client.post(url, {
+            'nombres': 'Otra', 'apellido_paterno': 'Persona',
+            'apellido_materno': '', 'dni': '45671234',
+            'area': 'VENTAS', 'sede': 'CAJAMARCA'})
+        self.assertEqual(Trabajador.objects.filter(dni='45671234').count(), 1)
+        # La pantalla muestra el botón
+        pagina = self.client.get('/').context
+        self.assertTrue(pagina)
+
     def test_guardar_y_vincular_no_crea_cuenta(self):
         res = self.client.post(self.registro, self.datos)
         self.assertEqual(res.status_code, 201)

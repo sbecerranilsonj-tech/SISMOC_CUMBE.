@@ -1,7 +1,42 @@
 {% load static %}
 <link rel="stylesheet" href="{% static 'personal.css' %}?v=20261127-contraste-oscuro">
 <section class="personal-workspace">
-    <header class="personal-heading"><div><h1>Personal y jornadas</h1><p>Fichas, horarios y reglas de trabajo.</p></div><nav aria-label="Configuración de jornadas"><a class="btn-dark-outline" href="{% url 'programar_horarios' %}" data-rule-popup="Programar horarios">Programar horarios</a><a class="btn-dark-outline" href="{% url 'reglas_jornada' %}?popup=1" data-rule-popup="Jornadas">Jornadas</a><a class="btn-dark-outline" href="{% url 'reglas_jornada' %}?apartado=dias&amp;popup=1" data-rule-popup="Días especiales">Días especiales</a></nav></header>
+    <header class="personal-heading"><div><h1>Personal y jornadas</h1><p>Fichas, horarios y reglas de trabajo.</p></div><nav aria-label="Configuración de jornadas"><button type="button" class="btn-cumbe" data-abrir-nuevo-trabajador>＋ Nuevo trabajador</button><a class="btn-dark-outline" href="{% url 'programar_horarios' %}" data-rule-popup="Programar horarios">Programar horarios</a><a class="btn-dark-outline" href="{% url 'reglas_jornada' %}?popup=1" data-rule-popup="Jornadas">Jornadas</a><a class="btn-dark-outline" href="{% url 'reglas_jornada' %}?apartado=dias&amp;popup=1" data-rule-popup="Días especiales">Días especiales</a></nav></header>
+    <dialog id="nuevo-trabajador-dialog" class="personal-editor personal-dialog" aria-labelledby="titulo-nuevo-trabajador" style="border:0;border-radius:18px;width:min(560px,94vw);padding:0;overflow:hidden;box-shadow:0 24px 54px rgba(16,54,43,.22)">
+    <form method="post" action="{% url 'crear_trabajador' %}" id="nuevo-trabajador-form">
+    {% csrf_token %}
+    <div style="display:flex;gap:14px;align-items:center;padding:20px 24px 16px;border-bottom:1px solid #e6eee9">
+      <span style="width:50px;height:50px;border-radius:14px;background:#dcebe3;color:#14532d;display:grid;place-items:center;font-size:20px;flex:0 0 50px" aria-hidden="true">♟</span>
+      <span><h2 id="titulo-nuevo-trabajador" style="margin:0;font-size:18px;color:#102a22">Nuevo trabajador</h2><p style="margin:3px 0 0;font-size:12.5px;color:#5b7268;line-height:1.5">Se creará su ficha de personal. No se crea una cuenta de acceso: luego puede vincular su código del huellero desde Importador Excel.</p></span>
+      <button type="button" class="btn-dark-outline" style="margin-left:auto;flex:0 0 auto" data-cerrar-nuevo-trabajador aria-label="Cerrar">✕</button>
+    </div>
+    <div style="padding:18px 24px 6px">
+      <label style="display:block;font-size:12.5px;font-weight:800;color:#33524a;margin-bottom:14px">Nombres<input name="nombres" required maxlength="75" autocomplete="given-name" placeholder="Ejemplo: María José" style="width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <label style="display:block;font-size:12.5px;font-weight:800;color:#33524a;margin-bottom:14px">Primer apellido<input name="apellido_paterno" required maxlength="50" placeholder="Ejemplo: Rojas" style="width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px"></label>
+        <label style="display:block;font-size:12.5px;font-weight:800;color:#33524a;margin-bottom:14px">Segundo apellido (opcional)<input name="apellido_materno" maxlength="50" placeholder="Ejemplo: Díaz" style="width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px"></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <label style="display:block;font-size:12.5px;font-weight:800;color:#33524a;margin-bottom:14px">DNI<input name="dni" required pattern="[0-9]{8}" minlength="8" maxlength="8" inputmode="numeric" placeholder="8 dígitos" style="width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px"></label>
+        <label style="display:block;font-size:12.5px;font-weight:800;color:#33524a;margin-bottom:14px">Área donde trabaja<input name="area" required maxlength="100" placeholder="Ejemplo: VIGILANTE" style="width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px"></label>
+      </div>
+      <label style="display:block;font-size:12.5px;font-weight:800;color:#33524a;margin-bottom:14px">Sede<input name="sede" list="personal-sedes" required maxlength="100" placeholder="Ejemplo: Cajamarca" style="width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px"><datalist id="personal-sedes">{% for sede in personal_sedes %}<option value="{{ sede }}">{% endfor %}</datalist></label>
+      <p style="background:#f4f8f5;border:1px solid #dbe5de;border-radius:12px;padding:11px 13px;font-size:12.5px;color:#4b655a;line-height:1.55;margin:2px 0 16px">ⓘ El DNI no puede repetirse: si ya existe una ficha con ese documento, el sistema avisará antes de guardar.</p>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;padding:14px 24px 20px;border-top:1px solid #e6eee9;background:#fbfdfc">
+      <button type="button" class="btn-dark-outline" data-cerrar-nuevo-trabajador>Cancelar</button>
+      <button type="submit" class="btn-cumbe">Guardar trabajador</button>
+    </div>
+    </form></dialog>
+    <script>
+    (() => {
+      const dialogo = document.getElementById('nuevo-trabajador-dialog');
+      if (!dialogo) return;
+      document.querySelector('[data-abrir-nuevo-trabajador]')?.addEventListener('click', () => dialogo.showModal());
+      dialogo.querySelectorAll('[data-cerrar-nuevo-trabajador]').forEach(b => b.addEventListener('click', () => dialogo.close()));
+      dialogo.addEventListener('click', e => { if (e.target === dialogo) dialogo.close(); });
+    })();
+    </script>
     <form method="get" class="personal-search"><input type="hidden" name="vista" value="personal"><label for="buscar-personal">Buscar trabajador</label><div><input id="buscar-personal" name="buscar_personal" value="{{ personal_buscar }}" placeholder="Nombre, DNI, código o área"><button class="btn-cumbe">Buscar</button>{% if personal_buscar %}<a class="btn-dark-outline" href="?vista=personal">Limpiar</a>{% endif %}</div></form>
     <div class="personal-layout">
     <div class="personal-directory"><div class="personal-directory-title"><h2>Trabajadores</h2><span>{{ personal_pagina.paginator.count }} registrados</span></div>

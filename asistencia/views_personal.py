@@ -88,6 +88,7 @@ def contexto_personal(request):
             'vacaciones_form': VacacionesForm(prefix='vacaciones', initial={'desde': hoy, 'hasta': hoy}) if ficha else None,
             'personal_vacaciones': ficha.periodos_vacaciones.all() if ficha else [],
             'personal_descansos': ficha.descansos_programados.all()[:10] if ficha else [],
+            'personal_sedes': list(Trabajador.objects.exclude(sede='').values_list('sede', flat=True).distinct().order_by('sede')),
             'personal_query': urlencode({'vista': 'personal', 'buscar_personal': q})}
 
 
@@ -166,3 +167,34 @@ def guardar_personal(request, trabajador_id):
     if retorno_asistencia(request):
         destino['volver_a'] = retorno_asistencia(request)
     return redirect(reverse('dashboard') + '?' + urlencode(destino))
+
+
+@login_required
+@require_POST
+def crear_trabajador(request):
+    """Alta de una ficha de personal nueva desde Personal y jornadas."""
+    if not puede_gestionar(request.user):
+        return HttpResponseForbidden('No tiene permiso para configurar personal.')
+    destino = reverse('dashboard') + '?vista=personal'
+    form = FichaPersonalForm(request.POST)
+    if not form.is_valid():
+        messages.error(
+            request,
+            ' '.join(
+                f'{campo}: {error}'
+                for campo, errores in form.errors.items() for error in errores),
+            extra_tags='personal-config')
+        return redirect(destino)
+    with transaction.atomic():
+        trabajador = form.save()
+        registrar_historial(
+            None, request.user, 'Ficha de personal creada',
+            f'Trabajador #{trabajador.pk}: {trabajador.nombre_completo} · '
+            f'DNI {trabajador.dni} · {trabajador.area} · {trabajador.sede}.')
+    messages.success(
+        request,
+        f'Trabajador {trabajador.nombre_completo} registrado correctamente.',
+        extra_tags='personal-config')
+    return redirect(
+        reverse('dashboard') + '?' + urlencode(
+            {'vista': 'personal', 'ficha': trabajador.pk}))
