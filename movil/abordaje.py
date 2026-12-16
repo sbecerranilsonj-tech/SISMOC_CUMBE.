@@ -57,7 +57,7 @@ def panel_abordaje(perfil, mes=None):
         ).order_by('salida__fecha', 'salida__hora', 'pk')
     viajes = []
     for op in operaciones[:500]:
-        if not estado_publicacion(op)[0]:
+        if op.salida.fecha >= hoy and not estado_publicacion(op)[0]:
             continue
         s = op.salida
         config = op.distribucion_asientos or {}

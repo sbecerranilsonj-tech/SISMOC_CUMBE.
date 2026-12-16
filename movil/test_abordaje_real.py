@@ -83,6 +83,36 @@ class AbordajeRealTests(TestCase):
         self.assertEqual(datos['mes'], mes)
         self.assertIn(op.pk, [v['id'] for v in datos['viajes']])
 
+    def test_viaje_historico_asignado_visible_sin_habilitar_embarque(self):
+        op, pasajero, _ = self.preparar()
+        op.salida.fecha = timezone.localdate() - timedelta(days=1)
+        op.salida.original = {'origen_programacion': 'MANUAL'}
+        op.salida.save(update_fields=['fecha', 'original'])
+        mes = op.salida.fecha.strftime('%Y-%m')
+        usuario = get_user_model().objects.create_user(
+            username='embarcador.historico', rol='OPERADOR_EMBARQUE')
+        perfil = Perfil.objects.create(usuario=usuario, activado=True)
+        Sesion.objects.create(perfil=perfil, token_hash=hash_token('historico-token'),
+                              vence=timezone.now() + timedelta(days=1))
+        op.embarcadores.add(perfil)
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer historico-token'}
+        self.assertEqual(
+            [v['id'] for v in self.post('panel_abordaje', {'mes': mes}).json()['viajes']],
+            [op.pk])
+        self.assertFalse(self.post('abordaje', {'viaje': op.pk}).json()['puede_modificar'])
+        self.auth = {'HTTP_AUTHORIZATION': 'Bearer token'}
+        self.assertEqual(
+            [v['id'] for v in self.post('rutas_periodo', {'mes': mes}).json()['viajes']],
+            [op.pk])
+
+    def test_viaje_futuro_no_publicado_no_aparece_en_panel(self):
+        op, _ = self.trip()
+        op.salida.fecha = timezone.localdate() + timedelta(days=1)
+        op.salida.original = {'origen_programacion': 'MANUAL'}
+        op.salida.save(update_fields=['fecha', 'original'])
+        mes = op.salida.fecha.strftime('%Y-%m')
+        self.assertEqual(self.post('panel_abordaje', {'mes': mes}).json()['viajes'], [])
+
     def test_cambio_exige_identidad_conflicto_e_idempotencia(self):
         op, p, _ = self.preparar()
         self.assertEqual(self.cambiar(op, p, identidad_verificada=False).status_code, 400)
