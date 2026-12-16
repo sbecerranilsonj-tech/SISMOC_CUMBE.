@@ -110,10 +110,17 @@ def programar(datos, usuario):
     # Un registro importado o manual nunca se sobreescribe por crear otra salida.
     exigir(not Salida.objects.filter(clave_confirmada=clave).exists(),
            'La salida ya está programada. Revise la ficha existente.', 409)
+    # Permitir la misma placa si la salida previa del día ya tiene llegada_real.
+    # Solo bloqueamos si hay otra salida CON OPERACIÓN que no tiene llegada_real.
+    # Las salidas sin operación (solo programadas) no bloquean el bus.
     ocupadas = Salida.objects.filter(fecha=fecha, anulado=False).exclude(
-        estado_operativo='CANCELADO')
+        estado_operativo='CANCELADO').filter(
+        operacion__isnull=False
+    ).exclude(operacion__llegada_real__isnull=False)
     exigir(not ocupadas.filter(bus__iexact=bus).exists(),
-           'La placa ya figura en otra salida ese día. Revise el cruce.', 409)
+           'La placa ya figura en otra salida en curso ese día. Revise el cruce.', 409)
+    # exigir(not ocupadas.filter(bus__iexact=bus).exists(),
+    #        'La placa ya figura en otra salida en curso ese día. Revise el cruce.', 409)
     exigir(not ocupadas.filter(
         Q(conductor_uno_id__in=(c1, c2)) | Q(conductor_dos_id__in=(c1, c2))
     ).exists(), 'Un conductor ya tiene una salida ese día. Revise el cruce.', 409)
@@ -189,10 +196,15 @@ def editar(datos, salida_id, usuario):
     )).encode()).hexdigest()
     exigir(not Salida.objects.filter(clave_confirmada=clave).exclude(
         pk=salida.pk).exists(), 'La salida ya está programada. Revise la ficha existente.', 409)
+    # Permitir la misma placa si la salida previa del día ya tiene llegada_real.
+    # Solo bloqueamos si hay otra salida CON OPERACIÓN que no tiene llegada_real.
+    # Las salidas sin operación (solo programadas) no bloquean el bus.
     ocupadas = Salida.objects.filter(fecha=fecha, anulado=False).exclude(
-        estado_operativo='CANCELADO').exclude(pk=salida.pk)
+        estado_operativo='CANCELADO').exclude(pk=salida.pk).filter(
+        operacion__isnull=False
+    ).exclude(operacion__llegada_real__isnull=False)
     exigir(not ocupadas.filter(bus__iexact=bus).exists(),
-           'La placa ya figura en otra salida ese día. Revise el cruce.', 409)
+           'La placa ya figura en otra salida en curso ese día. Revise el cruce.', 409)
     exigir(not ocupadas.filter(
         Q(conductor_uno_id__in=(c1, c2)) | Q(conductor_dos_id__in=(c1, c2))
     ).exists(), 'Un conductor ya tiene una salida ese día. Revise el cruce.', 409)

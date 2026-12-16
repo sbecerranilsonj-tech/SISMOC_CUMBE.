@@ -117,8 +117,11 @@ class BusesEmbarqueTests(TestCase):
         op=Operacion.objects.get(salida=salida)
         self.assertTrue(estado_publicacion(op)[0])
         self.assertTrue(EvaluadorPublicacionLote([op],None).estado(op)[0])
-        self.assertEqual(self.client.post('/movil/buses/',datos).status_code,302)
-        self.assertEqual(Salida.objects.filter(fecha=fecha).count(),1)
+        # Segundo envío con los mismos datos debe ser rechazado como duplicado
+        response2 = self.client.post('/movil/buses/', datos)
+        self.assertEqual(response2.status_code, 409)
+        self.assertEqual(response2.json()['error'], 'La salida ya está programada. Revise la ficha existente.')
+        self.assertEqual(Salida.objects.filter(fecha=fecha).count(), 1)
         self.assertEqual(self.s.bus,'BUS1')
 
     def test_editar_viaje_conserva_pasajeros_y_distribucion(self):
@@ -148,6 +151,52 @@ class BusesEmbarqueTests(TestCase):
         self.assertEqual(pasajero.asiento, 13)
         self.assertContains(response, 'data-editar-abrir')
         self.assertTrue(Auditoria.objects.filter(accion='editar_viaje_manual').exists())
+
+    def test_programar_mismo_bus_mismo_dia_si_hay_llegada_real(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        from django.contrib.auth import get_user_model
+        from conductores.models import Salida as SalidaModel, Importacion
+        fecha = timezone.localdate() + timedelta(days=1)
+        # Crear usuarios y perfiles para los conductores (requerido para programar)
+        for i, conductor in enumerate((self.c1, self.c2)):
+            usuario = get_user_model().objects.create_user(username=f'conductor_{i}', rol='CONDUCTOR')
+            Perfil.objects.create(usuario=usuario, conductor=conductor, activo=True)
+        # Añadir una salida validada con bus BUS1 para que esté en placas_disponibles
+        from datetime import time
+        lote = Importacion.objects.create(nombre='test placa', huella='test123',
+                                          inicio=fecha, fin=fecha, estado='VALIDADO',
+                                          creado_por=self.u, validado_por=self.u, validado=timezone.now())
+        SalidaModel.objects.create(importacion=lote, fila=1, fecha=fecha, hora=time(6),
+                                   bus='BUS1', origen='CHICLAYO', destino='CAJAMARCA',
+                                   conductor_uno=self.c1, conductor_dos=self.c2,
+                                   nombre_uno='UNO PRUEBA', nombre_dos='DOS PRUEBA',
+                                   estado_operativo='PROGRAMADO', clave='c'*64, clave_confirmada='c'*64,
+                                   original={'origen_programacion': 'MANUAL', 'comercial': {}})
+        # Primera salida: ida
+        datos_ida = {'accion':'programar','fecha':str(fecha),'hora':'07:00','origen':'CHICLAYO',
+                     'destino':'CAJAMARCA','bus':'BUS1','conductor_uno':self.c1.pk,
+                     'conductor_dos':self.c2.pk}
+        response = self.client.post('/movil/buses/', datos_ida, follow=True)
+        self.assertEqual(response.status_code, 200, response.content)
+        salida_ida = SalidaModel.objects.get(fecha=fecha, hora='07:00')
+        # Sin llegada_real, programar la vuelta con el mismo bus debe fallar
+        datos_vuelta = {'accion':'programar','fecha':str(fecha),'hora':'21:00','origen':'CAJAMARCA',
+                        'destino':'CHICLAYO','bus':'BUS1','conductor_uno':self.c1.pk,
+                        'conductor_dos':self.c2.pk}
+        response = self.client.post('/movil/buses/', datos_vuelta)
+        self.assertEqual(response.status_code, 409, 'Debe rechazar sin llegada_real')
+        self.assertEqual(response.json()['error'], 'La placa ya figura en otra salida en curso ese día. Revise el cruce.')
+        # Registrar llegada_real de la ida
+        op_ida = Operacion.objects.get(salida=salida_ida)
+        op_ida.llegada_real = timezone.now()
+        op_ida.save(update_fields=['llegada_real'])
+        # Ahora debe permitir la vuelta
+        response = self.client.post('/movil/buses/', datos_vuelta, follow=True)
+        self.assertEqual(response.status_code, 200, response.content)
+        salida_vuelta = SalidaModel.objects.get(fecha=fecha, hora='21:00')
+        self.assertEqual(salida_vuelta.bus, 'BUS1')
+        self.assertEqual(SalidaModel.objects.filter(fecha=fecha, bus='BUS1').count(), 3)
 
     def test_sugerencias_embarcador_y_boton_en_popup(self):
         from django.contrib.auth import get_user_model
