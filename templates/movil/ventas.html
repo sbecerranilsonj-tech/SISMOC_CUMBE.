@@ -6,44 +6,8 @@
 <link rel="stylesheet" href="{% static 'movil_busqueda.css' %}?v=20261115-4">
 <div class="movil-settings">
 {% include 'movil/revision_itinerario.html' %}
-<dialog id="carga-itinerario-dialogo" class="carga-dialogo" aria-labelledby="carga-itinerario-titulo">
-  <div class="carga-cabecera">
-    <span class="carga-icono" aria-hidden="true">▤</span>
-    <span><strong id="carga-itinerario-titulo">Importando itinerarios</strong><small data-carga-nombre>reporte.xls</small></span>
-    <span class="carga-procesando">Procesando…</span>
-  </div>
-  <div class="carga-barra" aria-hidden="true"><i></i></div>
-  <p class="carga-estado" data-carga-estado role="status">Leyendo las salidas del archivo…</p>
-  <ol class="carga-pasos">
-    <li data-carga-paso class="done"><span data-carga-marca>✓</span>Validar archivo Excel</li>
-    <li data-carga-paso class="act"><span data-carga-marca>2</span>Leer salidas y conductores</li>
-    <li data-carga-paso><span data-carga-marca>3</span>Comparar con viajes registrados</li>
-    <li data-carga-paso><span data-carga-marca>4</span>Guardar viajes nuevos</li>
-  </ol>
-  <p class="carga-nota">Mantenga esta ventana abierta hasta que termine. Al finalizar verá el resumen — o el detalle de discordancias si las hubiera — sin recargar manualmente.</p>
-  <div class="carga-pie"><button type="button" class="cd-button cd-secondary" disabled>Cancelar</button></div>
-</dialog>
-<style>
-.carga-dialogo{border:0;border-radius:18px;width:min(520px,94vw);padding:24px 26px 20px;box-shadow:0 24px 60px rgba(0,0,0,.30)}
-.carga-dialogo::backdrop{background:rgba(10,32,25,.55)}
-.carga-cabecera{display:flex;gap:14px;align-items:flex-start}
-.carga-icono{width:46px;height:46px;border-radius:12px;background:#fff1e5;color:#c75100;display:grid;place-items:center;font-size:20px;flex:0 0 46px}
-.carga-cabecera strong{font-size:19px;color:#102a22;display:block}
-.carga-cabecera small{font-size:13px;color:#5b7268}
-.carga-procesando{margin-left:auto;font-weight:800;color:#c75100;font-size:13px;white-space:nowrap}
-.carga-barra{height:10px;border-radius:999px;background:#e6eee9;overflow:hidden;margin:18px 0 8px}
-.carga-barra i{display:block;height:100%;width:38%;border-radius:999px;background:linear-gradient(90deg,#e87400,#ff9a3d);animation:carga-slide 1.4s ease-in-out infinite}
-@keyframes carga-slide{0%{margin-left:-38%}100%{margin-left:100%}}
-.carga-estado{font-size:13px;color:#33524a;min-height:18px;margin:0}
-.carga-pasos{list-style:none;margin:16px 0 4px;padding:0;display:grid;gap:10px}
-.carga-pasos li{display:flex;gap:11px;align-items:center;font-size:13.5px;color:#81998c}
-.carga-pasos li span{width:24px;height:24px;border-radius:50%;border:1.5px solid #c9d8d0;display:grid;place-items:center;font-size:12px;font-weight:800;flex:0 0 24px;background:#fff}
-.carga-pasos li.done{color:#33524a}.carga-pasos li.done span{background:#146c3a;border-color:#146c3a;color:#fff}
-.carga-pasos li.act{color:#102a22;font-weight:700}.carga-pasos li.act span{border-color:#e87400;color:#e87400}
-.carga-nota{margin-top:16px;background:#f4f8f5;border:1px solid #dbe5de;border-radius:11px;padding:11px 13px;font-size:12.5px;color:#4b655a;line-height:1.5}
-.carga-pie{display:flex;justify-content:flex-end;margin-top:16px}
-</style>
+{% include '_carga_itinerario.html' %}
 {% include 'movil/registro_ventas.html' %}
 <form method="post" enctype="multipart/form-data" id="cd-upload-directo" class="cd-upload-directo">{% csrf_token %}<input type="hidden" name="accion" value="importar_itinerario"><input type="file" name="archivo" id="cd-itinerario-file" accept=".xls,.xlsx" hidden required><button class="cd-button" type="button" data-upload-directo aria-controls="cd-itinerario-file"><svg class="ui-icon"><use href="#icon-file"></use></svg><span>Subir itinerarios</span></button><span class="cd-upload-status" role="status"></span></form>
-</div><script src="{% static 'revision_itinerario.js' %}?v=20261115-1" defer></script><script src="{% static 'movil_busqueda.js' %}?v=20261112-2" defer></script>
+</div><script src="{% static 'revision_itinerario.js' %}?v=20261216-discordancias" defer></script><script src="{% static 'movil_busqueda.js' %}?v=20261112-2" defer></script>
 {% endblock %}

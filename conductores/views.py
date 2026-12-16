@@ -14,7 +14,7 @@ from .forms import ImportarForm, PeriodoForm, SituacionForm, ConductorForm
 from .listados import listado_importaciones
 from .models import Auditoria, Conductor, IdentidadConductor, Importacion, Salida, SituacionConductor
 from .parser import extraer, identidad
-from .services import buscar_conductor, calendario, confirmar, problemas, registrar_situacion, registrar_conductores_reporte, reconocer_registrados, guardar_ficha, editar_situacion_dia, resumen_periodo
+from .services import buscar_conductor, calendario, confirmar, problemas, registrar_situacion, registrar_conductores_reporte, reconocer_registrados, guardar_ficha, editar_situacion_dia, resumen_periodo, detectar_discordancias
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,12 @@ def importar(request):
                     objetos.append(Salida(importacion=lote, **f))
                 Salida.objects.bulk_create(objetos)
                 Auditoria.objects.create(responsable=request.user, importacion=lote, mensaje=f'Se importaron {len(filas)} registros; quedan pendientes de validar.')
+            discordancias = detectar_discordancias(filas)
+            if discordancias:
+                request.session['discordancias_itinerario'] = {
+                    'archivo': archivo.name, 'items': discordancias, 'creada': True,
+                }
+                request.session.modified = True
             return redirect(reverse('conductores_importar') + f'?archivo={lote.pk}')
         except ModuleNotFoundError as error:
             form.add_error('archivo', f'Falta el lector {error.name} en el servidor. Instale las dependencias del proyecto y reinicie el servicio.')
@@ -81,7 +87,9 @@ def importar(request):
             logger.exception('Error al leer itinerarios')
             form.add_error('archivo', f'Falló la {etapa} del reporte ({type(error).__name__}). No se confirmó ninguna importación. '
                 'Envíe este código para revisar la causa; no significa necesariamente que tenga contraseña.')
-    return render(request, 'conductores/importar.html', {'seccion': 'importar', 'form': form, **listado_importaciones(request)})
+    return render(request, 'conductores/importar.html', {'seccion': 'importar', 'form': form,
+        'discordancias_itinerario': request.session.pop('discordancias_itinerario', None),
+        **listado_importaciones(request)})
 
 
 @acceso

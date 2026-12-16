@@ -22,8 +22,8 @@
 {% endif %}
 {% if discordancias_itinerario %}
 <dialog class="revision-itinerario" data-discordancias-itinerario aria-labelledby="discordancias-titulo">
-<header class="movil-zone-heading"><div><h2 id="discordancias-titulo">Discordancias en el itinerario</h2><p class="cd-muted">{{ discordancias_itinerario.archivo }} · No se importó ningún viaje.</p></div><button type="button" class="cd-button cd-secondary" data-discordancias-cerrar aria-label="Cerrar discordancias">Cerrar</button></header>
-<p class="cd-notice" role="alert">⚠ Se encontraron {{ discordancias_itinerario.items|length }} discordancia{{ discordancias_itinerario.items|length|pluralize }}. Revise cada una, corríjala en el sistema o en el Excel de origen y vuelva a subir el archivo. No se guardó nada de esta carga.</p>
+<header class="movil-zone-heading"><div><h2 id="discordancias-titulo">Discordancias en el itinerario</h2><p class="cd-muted">{{ discordancias_itinerario.archivo }} · {% if discordancias_itinerario.creada %}Se creó como reporte pendiente de confirmación.{% else %}No se importó ningún viaje.{% endif %}</p></div><button type="button" class="cd-button cd-secondary" data-discordancias-cerrar aria-label="Cerrar discordancias">Cerrar</button></header>
+<p class="cd-notice" role="alert">⚠ Se encontraron {{ discordancias_itinerario.items|length }} discordancia{{ discordancias_itinerario.items|length|pluralize }}. {% if discordancias_itinerario.creada %}El reporte quedó pendiente: revise cada discordancia en su detalle antes de confirmar.{% else %}Revise cada una, corríjala en el sistema o en el Excel de origen y vuelva a subir el archivo. No se guardó nada de esta carga.{% endif %}</p>
 <div class="revision-itinerario-cambios">
 {% for item in discordancias_itinerario.items %}<article class="revision-itinerario-fila"><h3>⚠ {{ item.titulo }}</h3>{% if item.detalle %}<p>{{ item.detalle }}</p>{% endif %}<p>Filas afectadas:
 {% for f in item.filas %}<span>Fila {{ f.fila }} ({{ f.fecha }} {{ f.hora }}, {{ f.recorrido }}){% if not forloop.last %} · {% endif %}</span>{% endfor %}</p></article>{% endfor %}

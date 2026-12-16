@@ -38,6 +38,112 @@ def buscar_conductor(nombre):
     return candidatos[0] if len(candidatos) == 1 else None
 
 
+def detectar_discordancias(filas, comparacion=None):
+    """Discordancias bloqueantes o a revisar de un reporte de itinerarios.
+
+    Proceso único de carga (ventas y contadora): conductores sin ficha,
+    salidas repetidas en el archivo, mismo conductor en ambos puestos,
+    viajes parecidos dentro del archivo y posibles modificaciones de
+    viajes ya validados. Devuelve items con titulo, detalle y filas.
+    """
+    discordancias = []
+    sin_ficha = {}
+    for fila in filas:
+        if fila.get('anulado'):
+            continue
+        for campo in ('nombre_uno', 'nombre_dos'):
+            nombre = fila.get(campo) or ''
+            if nombre and not buscar_conductor(nombre):
+                sin_ficha.setdefault(nombre, []).append({
+                    'fila': fila['fila'], 'fecha': str(fila['fecha']),
+                    'hora': str(fila['hora']),
+                    'recorrido': f"{fila['origen']} → {fila['destino']}",
+                })
+    for nombre, fs in sorted(sin_ficha.items()):
+        discordancias.append({
+            'titulo': f'Conductor no identificado: {nombre}',
+            'detalle': 'Vincule o cree su ficha en Control de conductores y vuelva a subir el archivo.',
+            'filas': fs,
+        })
+    por_clave = {}
+    for fila in filas:
+        por_clave.setdefault(fila['clave'], []).append(fila)
+    for duplicadas in por_clave.values():
+        if len(duplicadas) > 1:
+            discordancias.append({
+                'titulo': 'Salida repetida dentro del archivo',
+                'detalle': 'La misma fecha, hora, bus y recorrido aparece más de una vez en el Excel. Corrija el archivo de origen.',
+                'filas': [{
+                    'fila': f['fila'], 'fecha': str(f['fecha']),
+                    'hora': str(f['hora']),
+                    'recorrido': f"{f['origen']} → {f['destino']} · {f['bus']}",
+                } for f in duplicadas],
+            })
+    por_viaje = {}
+    for fila in filas:
+        if fila.get('anulado'):
+            continue
+        c1, c2 = buscar_conductor(fila['nombre_uno']), buscar_conductor(fila['nombre_dos'])
+        if c1 and c2 and c1.pk == c2.pk:
+            discordancias.append({
+                'titulo': 'El mismo conductor figura en ambos puestos',
+                'detalle': 'Ambos puestos deben ser conductores registrados y distintos.',
+                'filas': [{
+                    'fila': fila['fila'], 'fecha': str(fila['fecha']),
+                    'hora': str(fila['hora']),
+                    'recorrido': f"{fila['origen']} → {fila['destino']}",
+                }],
+            })
+        if c1 and c2 and c1.pk != c2.pk:
+            clave_viaje = (fila['fecha'], normalizar(fila['origen']), normalizar(fila['destino']), c1.pk, c2.pk)
+            por_viaje.setdefault(clave_viaje, []).append(fila)
+    for grupo in por_viaje.values():
+        if len(grupo) > 1 and len({f['clave'] for f in grupo}) > 1:
+            discordancias.append({
+                'titulo': 'Viajes parecidos dentro del mismo archivo',
+                'detalle': 'Misma fecha, recorrido y conductores con distinto bus u hora. Revise cuál es el viaje correcto para evitar duplicados.',
+                'filas': [{
+                    'fila': f['fila'], 'fecha': str(f['fecha']),
+                    'hora': str(f['hora']),
+                    'recorrido': f"{f['origen']} → {f['destino']} · {f['bus']}",
+                } for f in grupo],
+            })
+    estados = (
+        {c['fila']: c['estado'] for c in comparacion}
+        if comparacion is not None else {}
+    )
+    for fila in filas:
+        if fila.get('anulado'):
+            continue
+        if comparacion is not None and estados.get(fila['fila']) != 'NUEVO':
+            continue
+        c1, c2 = buscar_conductor(fila['nombre_uno']), buscar_conductor(fila['nombre_dos'])
+        if not (c1 and c2):
+            continue
+        previa = (
+            Salida.objects.filter(
+                fecha=fila['fecha'], origen=fila['origen'], destino=fila['destino'],
+                conductor_uno=c1, conductor_dos=c2, clave_confirmada__isnull=False,
+            ).exclude(clave=fila['clave']).select_related('importacion')
+            .order_by('fecha', 'hora').first()
+        )
+        if previa:
+            discordancias.append({
+                'titulo': 'Posible modificación de un viaje existente',
+                'detalle': (
+                    f"Ya hay un viaje registrado el {previa.fecha} {previa.hora:%H:%M} "
+                    f"en bus {previa.bus} ({previa.importacion.nombre}). Revíselo en "
+                    "Programación y embarque para evitar duplicados."
+                ),
+                'filas': [{
+                    'fila': fila['fila'], 'fecha': str(fila['fecha']),
+                    'hora': str(fila['hora']),
+                    'recorrido': f"{fila['origen']} → {fila['destino']} · {fila['bus']}",
+                }],
+            })
+    return discordancias
+
+
 def problemas(lote, incluir_identidades=True):
     errores = list(lote.incidencias)
     claves = Counter()
