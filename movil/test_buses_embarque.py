@@ -152,7 +152,7 @@ class BusesEmbarqueTests(TestCase):
         self.assertContains(response, 'data-editar-abrir')
         self.assertTrue(Auditoria.objects.filter(accion='editar_viaje_manual').exists())
 
-    def test_programar_mismo_bus_mismo_dia_si_hay_llegada_real(self):
+    def test_programar_mismo_bus_mismo_dia_permite_ida_y_vuelta_sin_llegada_real(self):
         from django.utils import timezone
         from datetime import timedelta
         from django.contrib.auth import get_user_model
@@ -173,30 +173,38 @@ class BusesEmbarqueTests(TestCase):
                                    nombre_uno='UNO PRUEBA', nombre_dos='DOS PRUEBA',
                                    estado_operativo='PROGRAMADO', clave='c'*64, clave_confirmada='c'*64,
                                    original={'origen_programacion': 'MANUAL', 'comercial': {}})
-        # Primera salida: ida
+        # Primera salida: ida 07:00
         datos_ida = {'accion':'programar','fecha':str(fecha),'hora':'07:00','origen':'CHICLAYO',
                      'destino':'CAJAMARCA','bus':'BUS1','conductor_uno':self.c1.pk,
                      'conductor_dos':self.c2.pk}
         response = self.client.post('/movil/buses/', datos_ida, follow=True)
         self.assertEqual(response.status_code, 200, response.content)
         salida_ida = SalidaModel.objects.get(fecha=fecha, hora='07:00')
-        # Sin llegada_real, programar la vuelta con el mismo bus debe fallar
+        # Vuelta 21:00 con el mismo bus debe PERMITIRSE porque la ida no ha salido aún (no hay salida_real)
         datos_vuelta = {'accion':'programar','fecha':str(fecha),'hora':'21:00','origen':'CAJAMARCA',
                         'destino':'CHICLAYO','bus':'BUS1','conductor_uno':self.c1.pk,
                         'conductor_dos':self.c2.pk}
-        response = self.client.post('/movil/buses/', datos_vuelta)
-        self.assertEqual(response.status_code, 409, 'Debe rechazar sin llegada_real')
-        self.assertEqual(response.json()['error'], 'La placa ya figura en otra salida en curso ese día. Revise el cruce.')
-        # Registrar llegada_real de la ida
-        op_ida = Operacion.objects.get(salida=salida_ida)
-        op_ida.llegada_real = timezone.now()
-        op_ida.save(update_fields=['llegada_real'])
-        # Ahora debe permitir la vuelta
         response = self.client.post('/movil/buses/', datos_vuelta, follow=True)
         self.assertEqual(response.status_code, 200, response.content)
         salida_vuelta = SalidaModel.objects.get(fecha=fecha, hora='21:00')
         self.assertEqual(salida_vuelta.bus, 'BUS1')
-        self.assertEqual(SalidaModel.objects.filter(fecha=fecha, bus='BUS1').count(), 3)
+        # Ahora marcar salida_real de la ida (simular que el bus ya partió)
+        op_ida = Operacion.objects.get(salida=salida_ida)
+        op_ida.salida_real = timezone.now()
+        op_ida.save(update_fields=['salida_real'])
+        # Intentar programar OTRO viaje con el mismo bus debe FALLAR porque la ida está en tránsito
+        datos_otro = {'accion':'programar','fecha':str(fecha),'hora':'23:00','origen':'CAJAMARCA',
+                      'destino':'CHICLAYO','bus':'BUS1','conductor_uno':self.c1.pk,
+                      'conductor_dos':self.c2.pk}
+        response = self.client.post('/movil/buses/', datos_otro)
+        self.assertEqual(response.status_code, 409, 'Debe rechazar si hay viaje en tránsito')
+        self.assertIn('en tránsito', response.json()['error'])
+        # Registrar llegada_real de la ida
+        op_ida.llegada_real = timezone.now()
+        op_ida.save(update_fields=['llegada_real'])
+        # Ahora debe permitir otro viaje con el mismo bus
+        response = self.client.post('/movil/buses/', datos_otro, follow=True)
+        self.assertEqual(response.status_code, 200, response.content)
 
     def test_sugerencias_embarcador_y_boton_en_popup(self):
         from django.contrib.auth import get_user_model
