@@ -206,41 +206,117 @@
     })();
     </script>
     {% endif %}
-    <div id="lista-codigos-huellero" class="table-responsive"><table class="custom-dark-table"><thead><tr><th>Sede</th><th>Equipo</th><th>Código</th><th>Trabajador identificado</th><th>Asociación</th></tr></thead><tbody>
-    {% for identidad in identidades_biometricas %}<tr><td>{{ identidad.sede }}</td><td>{{ identidad.equipo|default:'No reportado' }}</td><td><strong>{{ identidad.codigo }}</strong><small><a href="?{{ consulta_codigos }}&amp;codigo_biometrico={{ identidad.pk }}">Ver marcaciones</a></small></td><td>{{ identidad.nombre_corto|default:'Pendiente de nombre' }}<small>{% if identidad.trabajador %}Identificado · {{ identidad.trabajador.dni }} · {{ identidad.trabajador.area }}{% else %}Pendiente de identificar{% endif %}</small></td><td><details class="identificar-ficha"><summary>{% if identidad.trabajador %}Ver identificación{% else %}Identificar trabajador{% endif %}</summary>
-{% if identidad.trabajador %}<p>{{ identidad.trabajador.nombre_corto }}<br>DNI: {{ identidad.trabajador.dni }}<br>Código importado: {{ identidad.codigo }}<br>Área: {{ identidad.trabajador.area }}</p><button type="button" class="btn-dark-outline editar-trabajador" data-url="{% url 'editar_trabajador' identidad.pk %}" data-codigo="{{ identidad.codigo }}" data-nombre="{{ identidad.trabajador.nombre_completo }}" data-nombres="{{ identidad.trabajador.nombres }}" data-apellido-paterno="{{ identidad.trabajador.apellido_paterno }}" data-apellido-materno="{{ identidad.trabajador.apellido_materno }}" data-dni="{{ identidad.trabajador.dni }}" data-area="{{ identidad.trabajador.area }}">Editar trabajador</button>{% else %}
-<form class="buscador-trabajador formulario-vertical" action="{% url 'confirmar_trabajador' identidad.pk %}" data-buscar="{% url 'buscar_trabajadores' %}" data-codigo="{{ identidad.codigo }}" data-registrar="{% url 'registrar_trabajador' identidad.pk %}">
-{% csrf_token %}
-<label>Buscar trabajador por nombre, DNI o código<input class="consulta-trabajador" type="search" autocomplete="off" maxlength="100" placeholder="Escriba al menos 2 caracteres"></label>
-<div class="resultados-trabajador" aria-live="polite"></div><input type="hidden" name="trabajador">
-<p class="seleccion-trabajador ayuda" aria-live="polite"></p><p class="error-trabajador aviso aviso-error" role="alert" hidden></p>
-<div class="acciones-identificar-trabajador" role="group" aria-label="Acciones del trabajador">
-<button class="btn-dark-outline abrir-registro-trabajador" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Registrar</button>
-<button class="btn-cumbe confirmar-trabajador" type="submit" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Confirmar</button>
-<button class="btn-dark-outline editar-trabajador editar-seleccionado" type="button" data-codigo="{{ identidad.codigo }}" data-url="{% url 'registrar_trabajador' identidad.pk %}" data-nombre="{{ identidad.nombre }}" data-dni="" data-area="" data-pendiente="si" title="Editar y completar los datos importados"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a3 3 0 0 0-4-4L4 15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Editar</button>
-</div>
-</form>{% endif %}</details></td></tr>{% empty %}<tr><td colspan="5" class="estado-vacio">No se encontraron registros. Revise los filtros o importe un archivo de asistencia.</td></tr>{% endfor %}
-    </tbody></table></div>
+    <style>
+.idh-lista{display:grid;gap:10px}
+.idh-fila{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #dbe5de;border-radius:14px;padding:13px 18px;flex-wrap:wrap}
+.idh-codigo{min-width:56px;height:56px;padding:0 10px;border-radius:14px;background:linear-gradient(145deg,#fff1e5,#ffe4c7);border:1px solid #f0c9a3;display:grid;place-items:center;font-size:19px;font-weight:900;color:#9a4a00}
+.idh-quien{min-width:0}
+.idh-quien strong{font-size:15.5px;color:#102a22;letter-spacing:.01em}
+.idh-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;color:#7a9286;font-size:12.5px}
+.idh-pill-ok{background:#e2f5e7;color:#146c3a;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:800}
+.idh-pill-pend{background:#fdecec;color:#a33;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:800}
+.idh-area{background:#eef6ff;color:#1d4ed8;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700}
+.idh-lugar{margin-left:auto;text-align:right;font-size:12.5px;color:#5b7268;line-height:1.45}
+.idh-lugar strong{color:#33524a}
+.idh-acciones{display:flex;gap:9px;align-items:flex-start;flex:0 0 auto}
+.idh-btn{display:inline-flex;align-items:center;gap:6px;height:40px;border-radius:11px;padding:0 16px;font-size:13px;font-weight:800;text-decoration:none;cursor:pointer}
+.idh-btn.ghost{background:#fff;border:1px solid #c9d8d0;color:#33524a}
+.idh-btn.pri{background:#e87400;border:0;color:#fff}
+.idh-detalle{position:relative}
+.idh-detalle summary{list-style:none}
+.idh-detalle summary::-webkit-details-marker{display:none}
+.idh-detalle .buscador-trabajador{position:absolute;right:0;top:48px;width:min(420px,90vw);background:#fff;border:1px solid #dbe5de;border-radius:14px;box-shadow:0 18px 40px rgba(16,54,43,.18);padding:16px;z-index:30}
+.rt-dialogo{border:0;border-radius:18px;width:min(560px,94vw);padding:0;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.30)}
+.rt-dialogo::backdrop{background:rgba(10,32,25,.55)}
+.rt-cabecera{display:flex;gap:14px;align-items:center;padding:20px 24px 16px;border-bottom:1px solid #e6eee9}
+.rt-codigo{width:52px;height:52px;border-radius:14px;background:linear-gradient(145deg,#ff8a1e,#e85d00);color:#fff;display:grid;place-items:center;font-weight:900;font-size:19px;flex:0 0 52px}
+.rt-cabecera h3{margin:0;font-size:18px;color:#102a22}
+.rt-cabecera .ayuda{margin:3px 0 0;font-size:12.5px;color:#5b7268;line-height:1.45}
+.rt-cerrar{margin-left:auto;width:34px;height:34px;border-radius:10px;border:1px solid #dbe5de;background:#fff;color:#33524a;font-size:15px;cursor:pointer;flex:0 0 34px}
+.rt-cuerpo{padding:18px 24px 6px}
+.rt-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.rt-chip{border:1px solid #dbe5de;background:#f4f8f5;border-radius:999px;padding:5px 11px;font-size:12px;color:#33524a;font-weight:700}
+.rt-chip .ro{color:#81998c;font-weight:600}
+.rt-cuerpo label{display:block;font-size:12.5px;font-weight:800;color:#33524a;margin-bottom:14px}
+.rt-cuerpo input{width:100%;height:42px;border:1px solid #c9d8d0;border-radius:11px;padding:0 13px;margin-top:6px;background:#fff;color:#17302a;font-size:14px}
+.rt-cuerpo input:focus{outline:2px solid #ffb26b;border-color:#e87400}
+.rt-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:540px){.rt-grid2{grid-template-columns:1fr}}
+.rt-acciones{display:flex;gap:10px;justify-content:flex-end;padding:14px 24px 20px;border-top:1px solid #e6eee9;background:#fbfdfc}
+</style>
+<div id="lista-codigos-huellero" class="idh-lista">
+{% for identidad in identidades_biometricas %}
+<div class="idh-fila">
+  <span class="idh-codigo">{{ identidad.codigo }}</span>
+  <div class="idh-quien">
+    <strong>{{ identidad.nombre_corto|default:'Pendiente de nombre' }}</strong>
+    <div class="idh-meta">
+      {% if identidad.trabajador %}<span class="idh-pill-ok">✓ Identificado</span><span>DNI {{ identidad.trabajador.dni }}</span><span class="idh-area">{{ identidad.trabajador.area }}</span>
+      {% else %}<span class="idh-pill-pend">Pendiente de identificar</span>{% endif %}
     </div>
+  </div>
+  <div class="idh-lugar"><strong>{{ identidad.sede }}</strong><br>Equipo {{ identidad.equipo|default:'No reportado' }}</div>
+  <div class="idh-acciones">
+    <a class="idh-btn ghost" href="?{{ consulta_codigos }}&amp;codigo_biometrico={{ identidad.pk }}">Ver marcaciones</a>
+    {% if identidad.trabajador %}
+    <button type="button" class="idh-btn pri editar-trabajador" data-url="{% url 'editar_trabajador' identidad.pk %}" data-codigo="{{ identidad.codigo }}" data-sede="{{ identidad.sede }}" data-equipo="{{ identidad.equipo }}" data-nombre="{{ identidad.trabajador.nombre_completo }}" data-nombres="{{ identidad.trabajador.nombres }}" data-apellido-paterno="{{ identidad.trabajador.apellido_paterno }}" data-apellido-materno="{{ identidad.trabajador.apellido_materno }}" data-dni="{{ identidad.trabajador.dni }}" data-area="{{ identidad.trabajador.area }}">› Ver identificación</button>
+    {% else %}
+    <details class="identificar-ficha idh-detalle"><summary class="idh-btn pri">› Identificar trabajador</summary>
+    <form class="buscador-trabajador formulario-vertical" action="{% url 'confirmar_trabajador' identidad.pk %}" data-buscar="{% url 'buscar_trabajadores' %}" data-codigo="{{ identidad.codigo }}" data-sede="{{ identidad.sede }}" data-equipo="{{ identidad.equipo }}" data-registrar="{% url 'registrar_trabajador' identidad.pk %}">
+    {% csrf_token %}
+    <label>Buscar trabajador por nombre, DNI o código<input class="consulta-trabajador" type="search" autocomplete="off" maxlength="100" placeholder="Escriba al menos 2 caracteres"></label>
+    <div class="resultados-trabajador" aria-live="polite"></div><input type="hidden" name="trabajador">
+    <p class="seleccion-trabajador ayuda" aria-live="polite"></p><p class="error-trabajador aviso aviso-error" role="alert" hidden></p>
+    <div class="acciones-identificar-trabajador" role="group" aria-label="Acciones del trabajador">
+    <button class="btn-dark-outline abrir-registro-trabajador" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg>Registrar</button>
+    <button class="btn-cumbe confirmar-trabajador" type="submit" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-check"></use></svg>Confirmar</button>
+    <button class="btn-dark-outline editar-trabajador editar-seleccionado" type="button" data-codigo="{{ identidad.codigo }}" data-sede="{{ identidad.sede }}" data-equipo="{{ identidad.equipo }}" data-url="{% url 'registrar_trabajador' identidad.pk %}" data-nombre="{{ identidad.nombre }}" data-dni="" data-area="" data-pendiente="si" title="Editar y completar los datos importados"><svg class="ui-icon" aria-hidden="true"><use href="#icon-edit"></use></svg>Editar</button>
+    </div>
+    </form>{% endif %}</details>
+  </div>
+</div>
+{% empty %}<div class="estado-vacio">No se encontraron registros. Revise los filtros o importe un archivo de asistencia.</div>
+{% endfor %}
+</div>
 </section>
-<dialog id="registro-trabajador-dialog" class="registro-trabajador-dialog" aria-labelledby="titulo-registro-trabajador">
-<form id="registro-trabajador-form" class="formulario-vertical" method="post">
-{% csrf_token %}<h3 id="titulo-registro-trabajador">Registrar trabajador</h3>
-<p id="descripcion-registro-trabajador" class="ayuda">Se guardará su ficha de personal y se vinculará al código seleccionado. No se creará una cuenta de acceso.</p>
-<label>Código importado del Excel <span class="codigo-origen-etiqueta">Solo lectura</span><output id="codigo-importado-registro" class="codigo-origen-bloqueado" aria-label="Código original del huellero, no editable"></output></label>
-<p id="nombre-anterior-trabajador" class="ayuda" hidden></p>
-<label>Nombres<input name="nombres" required maxlength="75" autocomplete="given-name" placeholder="Ejemplo: Nilson Jesús"></label>
-<label>Primer apellido<input name="apellido_paterno" required maxlength="50" autocomplete="family-name" placeholder="Ejemplo: Silupu"></label>
-<label>Segundo apellido (opcional)<input name="apellido_materno" maxlength="50" placeholder="Ejemplo: Becerra"></label>
 
-<label>DNI<input name="dni" required pattern="[0-9]{8}" minlength="8" maxlength="8" inputmode="numeric"></label>
-<label>Área donde trabaja<input name="area" required maxlength="100" placeholder="Por ejemplo: Administración"></label>
-<p class="ayuda">Código, sede y equipo del Excel seleccionado.</p>
-<p class="error-registro-trabajador aviso aviso-error" role="alert" hidden></p>
-<div id="conflicto-ficha-trabajador" class="aviso" hidden><p id="datos-ficha-existente"></p><p>Confirme solo si ambas fichas pertenecen a la misma persona. Se conservarán los datos de la ficha existente y se trasladarán los códigos y sus marcaciones; la ficha duplicada se retirará y la corrección quedará en el historial.</p><button type="button" id="usar-ficha-existente" class="btn-cumbe">Usar ficha existente y corregir vínculo</button></div>
-<div class="acciones"><button type="button" class="btn-dark-outline cancelar-registro-trabajador">Cancelar</button><button type="submit" class="btn-cumbe">Guardar y vincular</button></div>
+<dialog id="registro-trabajador-dialog" class="registro-trabajador-dialog rt-dialogo" aria-labelledby="titulo-registro-trabajador">
+<form id="registro-trabajador-form" class="formulario-vertical" method="post">
+{% csrf_token %}
+<div class="rt-cabecera">
+  <span class="rt-codigo" id="registro-codigo-tile">—</span>
+  <span>
+    <h3 id="titulo-registro-trabajador">Editar trabajador</h3>
+    <p id="descripcion-registro-trabajador" class="ayuda">Los cambios se guardarán en su ficha de personal y se mostrarán en los códigos vinculados a este trabajador.</p>
+  </span>
+  <button type="button" class="rt-cerrar cancelar-registro-trabajador" aria-label="Cerrar">✕</button>
+</div>
+<div class="rt-cuerpo">
+  <div class="rt-chips">
+    <span class="rt-chip">Sede <b id="registro-chip-sede">—</b></span>
+    <span class="rt-chip">Equipo <b id="registro-chip-equipo">—</b></span>
+    <span class="rt-chip">Código <b id="registro-chip-codigo">—</b> <span class="ro">(solo lectura)</span></span>
+  </div>
+  <output id="codigo-importado-registro" hidden></output>
+  <p id="nombre-anterior-trabajador" class="ayuda" hidden></p>
+  <label>Nombres<input name="nombres" required maxlength="75" autocomplete="given-name" placeholder="Ejemplo: Nilson Jesús"></label>
+  <div class="rt-grid2">
+    <label>Primer apellido<input name="apellido_paterno" required maxlength="50" autocomplete="family-name" placeholder="Ejemplo: Silupu"></label>
+    <label>Segundo apellido (opcional)<input name="apellido_materno" maxlength="50" placeholder="Ejemplo: Becerra"></label>
+  </div>
+  <div class="rt-grid2">
+    <label>DNI<input name="dni" required pattern="[0-9]{8}" minlength="8" maxlength="8" inputmode="numeric"></label>
+    <label>Área donde trabaja<input name="area" required maxlength="100" placeholder="Por ejemplo: Administración"></label>
+  </div>
+  <p class="error-registro-trabajador aviso aviso-error" role="alert" hidden></p>
+  <div id="conflicto-ficha-trabajador" class="aviso" hidden><p id="datos-ficha-existente"></p><p>Confirme solo si ambas fichas pertenecen a la misma persona. Se conservarán los datos de la ficha existente y se trasladarán los códigos y sus marcaciones; la ficha duplicada se retirará y la corrección quedará en el historial.</p><button type="button" id="usar-ficha-existente" class="btn-cumbe">Usar ficha existente y corregir vínculo</button></div>
+</div>
+<div class="rt-acciones acciones">
+  <button type="button" class="btn-dark-outline cancelar-registro-trabajador">Cancelar</button>
+  <button type="submit" class="btn-cumbe">Guardar cambios</button>
+</div>
 </form></dialog>
-<script src="{% static 'trabajadores.js' %}?v=20261030-nombres" defer></script>
+<script src="{% static 'trabajadores.js' %}?v=20261216-diseno" defer></script>
 <script src="{% static 'sugerencias_codigos.js' %}?v=20261028-1" defer></script>
 <link rel="stylesheet" href="{% static 'buscador_inteligente.css' %}?v=20261127-1"><script src="{% static 'autocompletado.js' %}?v=20261128-1" defer></script><script src="{% static 'buscador_inteligente.js' %}?v=20261127-1" defer></script>
 {% endif %}

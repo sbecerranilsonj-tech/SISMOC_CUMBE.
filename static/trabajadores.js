@@ -11,6 +11,17 @@
         conflicto = null; panelConflicto.hidden = true;
         registro.querySelector('[type=submit]').hidden = false;
     }
+    function pintarOrigen(codigo, sede, equipo) {
+        document.getElementById('codigo-importado-registro').value = codigo || '';
+        const tile = document.getElementById('registro-codigo-tile');
+        if (tile) tile.textContent = codigo || '—';
+        const chipCodigo = document.getElementById('registro-chip-codigo');
+        if (chipCodigo) chipCodigo.textContent = codigo || '—';
+        const chipSede = document.getElementById('registro-chip-sede');
+        if (chipSede) chipSede.textContent = sede || '—';
+        const chipEquipo = document.getElementById('registro-chip-equipo');
+        if (chipEquipo) chipEquipo.textContent = equipo || '—';
+    }
     const mostrarError = (elemento, texto) => { elemento.textContent = texto; elemento.hidden = !texto; };
     async function guardar(formulario, url, extras = {}) {
         const cuerpo = new FormData(formulario);
@@ -100,7 +111,7 @@
             document.getElementById('titulo-registro-trabajador').textContent = 'Registrar trabajador';
             document.getElementById('descripcion-registro-trabajador').textContent = 'Se guardará su ficha de personal y se vinculará al código seleccionado. No se creará una cuenta de acceso.';
             registro.querySelector('[type=submit]').textContent = 'Guardar y vincular';
-            document.getElementById('codigo-importado-registro').value = formulario.dataset.codigo;
+            pintarOrigen(formulario.dataset.codigo, formulario.dataset.sede, formulario.dataset.equipo);
             const consulta = entrada.value.trim();
             if (/^[0-9]{8}$/.test(consulta)) registro.elements.dni.value = consulta;
             document.getElementById('nombre-anterior-trabajador').hidden = true;
@@ -117,7 +128,7 @@
             document.getElementById('descripcion-registro-trabajador').textContent = pendiente
                 ? 'Complete el nombre importado, DNI y área para guardar la ficha y vincularla a este código. Si ya tiene ficha, búsquela y selecciónela para editarla.'
                 : 'Los cambios se guardarán en su ficha de personal y se mostrarán en los códigos vinculados a este trabajador.';
-            document.getElementById('codigo-importado-registro').value = boton.dataset.codigo;
+            pintarOrigen(boton.dataset.codigo, boton.dataset.sede, boton.dataset.equipo);
             registro.elements.nombres.value = boton.dataset.nombres || '';
             registro.elements.apellido_paterno.value = boton.dataset.apellidoPaterno || '';
             registro.elements.apellido_materno.value = boton.dataset.apellidoMaterno || '';
