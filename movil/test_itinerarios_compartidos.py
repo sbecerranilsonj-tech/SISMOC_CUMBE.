@@ -118,6 +118,25 @@ class ItinerariosCompartidosTests(TestCase):
         self.client.post('/movil/ventas/',{'accion':'descartar_discordancias'})
         self.assertNotContains(self.client.get('/movil/ventas/'),'data-discordancias-itinerario')
 
+    def test_posible_modificacion_muestra_popup_sin_importar(self):
+        # Alias reconocido por ficha, pero la comparación no empareja la fila
+        # (nombre invertido, otra hora y sin correlativo): llega como NUEVO y
+        # la gestión detecta el viaje existente por fecha/ruta/conductores.
+        from conductores.models import IdentidadConductor
+        from conductores.parser import identidad
+        IdentidadConductor.objects.create(nombre_origen=identidad('PRUEBA UNO'),conductor=self.c1)
+        f={**self.f,'fila':12,'bus':'BUS9','hora':time(8),'clave':'f'*64,'correlativo':'','nombre_uno':'PRUEBA UNO'}
+        with patch('conductores.parser.extraer',return_value=([f],[])):
+            respuesta=self.client.post('/movil/ventas/',{'accion':'importar_itinerario','archivo':SimpleUploadedFile('nuevo.xlsx',b'nuevo')})
+        self.assertEqual(respuesta.status_code,302)
+        self.assertEqual(Salida.objects.count(),1)
+        self.assertEqual(Importacion.objects.count(),1)
+        pagina=self.client.get('/movil/ventas/')
+        self.assertContains(pagina,'data-discordancias-itinerario')
+        self.assertContains(pagina,'Posible modificación de un viaje existente')
+        self.assertContains(pagina,'Fila 12')
+        self.assertContains(pagina,'BUS1')
+
     def test_archivo_pendiente_no_se_vincula(self):
         self.lote.estado='PENDIENTE';self.lote.save()
         self.assertEqual(comparar_filas([self.f])[0]['estado'],'PENDIENTE')
