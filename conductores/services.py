@@ -42,9 +42,10 @@ def detectar_discordancias(filas, comparacion=None):
     """Discordancias bloqueantes o a revisar de un reporte de itinerarios.
 
     Proceso único de carga (ventas y contadora): conductores sin ficha,
-    salidas repetidas en el archivo, mismo conductor en ambos puestos,
-    viajes parecidos dentro del archivo y posibles modificaciones de
-    viajes ya validados. Devuelve items con titulo, detalle y filas.
+    salidas repetidas en el archivo, mismo conductor en ambos puestos
+    y posibles modificaciones de viajes ya validados (misma hora, o
+    mismo bus y correlativo). Devuelve items con titulo, detalle y filas.
+    Dos salidas el mismo día a distinta hora son viajes legítimos.
     """
     discordancias = []
     sin_ficha = {}
@@ -94,20 +95,9 @@ def detectar_discordancias(filas, comparacion=None):
                     'recorrido': f"{fila['origen']} → {fila['destino']}",
                 }],
             })
-        if c1 and c2 and c1.pk != c2.pk:
-            clave_viaje = (fila['fecha'], normalizar(fila['origen']), normalizar(fila['destino']), c1.pk, c2.pk)
-            por_viaje.setdefault(clave_viaje, []).append(fila)
-    for grupo in por_viaje.values():
-        if len(grupo) > 1 and len({f['clave'] for f in grupo}) > 1:
-            discordancias.append({
-                'titulo': 'Viajes parecidos dentro del mismo archivo',
-                'detalle': 'Misma fecha, recorrido y conductores con distinto bus u hora. Revise cuál es el viaje correcto para evitar duplicados.',
-                'filas': [{
-                    'fila': f['fila'], 'fecha': str(f['fecha']),
-                    'hora': str(f['hora']),
-                    'recorrido': f"{f['origen']} → {f['destino']} · {f['bus']}",
-                } for f in grupo],
-            })
+    # NOTA: dos salidas el mismo día con la misma ruta y conductores a
+    # distinta hora (mañana y noche) son viajes legítimos, no discordancias.
+    # Por eso ya no se agrupa por fecha+ruta+conductores sin hora/bus.
     estados = (
         {c['fila']: c['estado'] for c in comparacion}
         if comparacion is not None else {}
@@ -120,12 +110,25 @@ def detectar_discordancias(filas, comparacion=None):
         c1, c2 = buscar_conductor(fila['nombre_uno']), buscar_conductor(fila['nombre_dos'])
         if not (c1 and c2):
             continue
-        previa = (
+        previas = list(
             Salida.objects.filter(
                 fecha=fila['fecha'], origen=fila['origen'], destino=fila['destino'],
                 conductor_uno=c1, conductor_dos=c2, clave_confirmada__isnull=False,
             ).exclude(clave=fila['clave']).select_related('importacion')
-            .order_by('fecha', 'hora').first()
+            .order_by('fecha', 'hora')[:5]
+        )
+        # Solo es posible modificación si coincide la hora, o el bus junto
+        # con el correlativo: misma ruta/conductores a otra hora es otro viaje.
+        previa = next(
+            (
+                p for p in previas
+                if p.hora == fila['hora']
+                or (
+                    normalizar(p.bus) == normalizar(fila['bus'])
+                    and fila.get('correlativo') and p.correlativo == fila['correlativo']
+                )
+            ),
+            None,
         )
         if previa:
             discordancias.append({

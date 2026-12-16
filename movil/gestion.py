@@ -81,8 +81,12 @@ def gestionar(accion, p, d, permitir_correccion=False):
                 repetidas += 1
                 continue
             c1, c2 = reconocidos.get(f['nombre_uno']), reconocidos.get(f['nombre_dos'])
-            ambiguas = Salida.objects.filter(fecha=f['fecha'], origen=f['origen'], destino=f['destino'], conductor_uno=c1, conductor_dos=c2, clave_confirmada__isnull=False)
-            exigir(not ambiguas.exists(), f"Fila {f['fila']}: posible modificación de viaje existente. Revise en el sistema para evitar duplicados.", 409)
+            from conductores.parser import normalizar as _norm_amb
+            ambiguas = [
+                s for s in Salida.objects.filter(fecha=f['fecha'], origen=f['origen'], destino=f['destino'], conductor_uno=c1, conductor_dos=c2, clave_confirmada__isnull=False)
+                if s.hora == f['hora'] or (_norm_amb(s.bus) == _norm_amb(f['bus']) and f.get('correlativo') and s.correlativo == f['correlativo'])
+            ]
+            exigir(not ambiguas, f"Fila {f['fila']}: posible modificación de viaje existente. Revise en el sistema para evitar duplicados.", 409)
             s = Salida.objects.create(importacion=lote, conductor_uno=c1, conductor_dos=c2, clave_confirmada=f['clave'], estado_operativo='CANCELADO' if f['anulado'] else 'PROGRAMADO', **f)
             Operacion.objects.create(salida=s, estado='CANCELADO' if s.anulado else 'PROGRAMADO')
             nuevas += 1
